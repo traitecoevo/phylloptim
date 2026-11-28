@@ -2473,6 +2473,18 @@ public:
     clamps.clear();
     roots_.clamps.clear();
   }
+  // A copy of a leaf counts into the tally of the leaf it was copied from, and
+  // the counts are not synchronised. A copy that is to solve while another does,
+  // on a thread of its own, calls detach_clamp_counts() first: it then counts
+  // into an empty tally nothing else holds. add_clamp_counts() adds another
+  // leaf's counts to this one's, which is how a detached copy reports back.
+  void detach_clamp_counts() {
+    clamps.detach();
+    roots_.clamps.detach();
+  }
+  void add_clamp_counts(const Leaf& other) const {
+    clamps.add(other.clamp_counts());
+  }
 
   // Counted from the last enumerator, so an appended kind is inside it; size a
   // per-kind tally from here, never from a repeated literal.
