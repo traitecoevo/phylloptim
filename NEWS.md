@@ -1,3 +1,8 @@
+# phylloptim 0.42.3
+
+- A leaf supplied again at another air pressure now forms its Michaelis constant at that pressure. With the leaf temperature, O2 and traits unchanged it kept the `km` of the first pressure it saw, because the cache of temperature-dependent parameters was not keyed on `atm_kpa` (#292).
+- Results move only for one `Leaf` reused across air pressures with the energy balance and thermal damage off: `leaf_solve()` at its default `reuse = TRUE` over rows that differ in `atm_kpa`, or `set_drivers()` again on a solved leaf. At `leaf_solve()`'s default drivers a row at 90 kPa after one at 101.3 was 1.5% low in assimilation, and one at 70 kPa 5% low. A leaf supplied once, the gradients and the golden files do not move.
+
 # phylloptim 0.42.2
 
 - The uptake's slope in the collar is analytic at a layer's gravity balance, where the uptake is smooth; `duptake_dpsi` reports NaN only at a zero collar and at equal potentials outside the quadrature arm (#288).

@@ -40,6 +40,8 @@ inline T Leaf::peak_arrh_curve(double Ea, const T& ref_value, const V& leaf_temp
 // mismatched list a compile error. Compared by ==, so one ULP invalidates.
 inline std::array<double, Leaf::photo_temp_key_size> Leaf::photo_temp_key() const {
   return {leaf_temp_, atm_o2_kpa_,
+          // km_ reads the air pressure, as umol_per_mol_to_Pa_.
+          atm_kpa_,
           vcmax_25, vcmax_ha_, vcmax_H_d_, vcmax_d_S_,
           jmax_25, jmax_ha_, jmax_H_d_, jmax_d_S_,
           gamma_25_, gamma_ha_,

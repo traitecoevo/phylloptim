@@ -336,6 +336,17 @@ test_that("a shut-down point writes every output, not just the ones it changed",
   expect_identical(after_wet_then_dry, dry_from_fresh)
 })
 
+test_that("one reused leaf matches a fresh leaf per row across air pressures", {
+  # `reuse = TRUE` supplies one Leaf row after row. Only the air pressure differs
+  # between these rows, so the temperature cache's key is all that tells them
+  # apart: a block kept from the first row gives the later rows its km.
+  args <- list(psi_soil = 1.0, atm_kpa = c(101.3, 90, 70))
+  reused <- do.call(leaf_solve, c(args, list(reuse = TRUE)))
+  fresh <- do.call(leaf_solve, c(args, list(reuse = FALSE)))
+  expect_identical(reused, fresh)
+  expect_true(all(diff(fresh$A) > 0))  # the rows are different points
+})
+
 test_that("psi_soil is rejected as a signed potential, through the R layer too", {
   # #25 made every water potential a positive magnitude and asserted it at the
   # input boundary. That assertion is the only thing standing between a pre-#25

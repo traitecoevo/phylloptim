@@ -864,8 +864,8 @@ public:
   double transpiration_cache_psi_upstream_ = 0.0;
   double transpiration_cache_value_ = 0.0;
 
-  // Cache of the temperature- and O2-dependent block seated in set_physiology,
-  // reused while photo_temp_key() is unchanged. electron_transport_ reads PPFD_
+  // Cache of the block seated in set_physiology from the leaf temperature, O2
+  // and air pressure, reused while photo_temp_key() is unchanged. electron_transport_ reads PPFD_
   // and is not cached.
   bool   photo_temp_cached_ = false;
   // The leaf temperature the block holds. Kernels reading the pack must read this,
@@ -875,7 +875,7 @@ public:
   // The key is every input of update_temperature_dependent_params(), traits
   // included (hazard 10). ⚠️ A member added to that block and left out of
   // photo_temp_key() is served stale, silently.
-  static constexpr int photo_temp_key_size = 23;
+  static constexpr int photo_temp_key_size = 24;
   std::array<double, photo_temp_key_size> photo_temp_cache_key_{};
   std::array<double, photo_temp_key_size> photo_temp_key() const;
   // ⚠️ Kept only for plant's bindings, like psi_leaf (hazard 7).

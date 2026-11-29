@@ -2276,6 +2276,43 @@ void test_temperature_params_invalidate_cache() {
      "unchanged inputs still give a bit-identical answer");
 }
 
+// A driver reaches the block through a derived member: km_ reads the air pressure
+// as umol_per_mol_to_Pa_. So a leaf supplied again at another pressure, with the
+// temperature, O2 and traits bit-equal, must not be served the block it formed at
+// the first one. Solved first, so the cache is warm; compared bit for bit with a
+// leaf that only ever saw the second pressure.
+void test_air_pressure_invalidates_cache() {
+  printf("re-supplying at another air pressure invalidates the cache\n");
+  const Drivers d;
+  for (double atm_kpa : {90.0, 70.0}) {
+    Drivers lo = d;
+    lo.atm_kpa = atm_kpa;
+    const std::string what = " at " + std::to_string(int(atm_kpa)) + " kPa";
+
+    phylloptim::Leaf reused = make_leaf(d, {1.0}, {1.0});
+    reused.find_root_collar_psi();
+    const double km_before = reused.km_;
+    reused.set_physiology(fixture::root_network({1.0 / d.area_leaf}, {1.0}),
+                          lo.PPFD, {1.0}, {1.0}, lo.K_s * lo.theta / lo.h,
+                          lo.atm_vpd, lo.ca, lo.leaf_temp, lo.atm_o2_kpa,
+                          lo.atm_kpa);
+    reused.find_root_collar_psi();
+
+    phylloptim::Leaf fresh = make_leaf(lo, {1.0}, {1.0});
+    fresh.find_root_collar_psi();
+
+    ok(fresh.km_ < km_before, "km falls with the air pressure" + what);
+    ok(reused.km_ == fresh.km_, "km is bit-identical to a fresh leaf's" + what);
+    ok(reused.opt_root_psi_ == fresh.opt_root_psi_,
+       "the collar is bit-identical" + what);
+    ok(reused.assim_colimited_ == fresh.assim_colimited_,
+       "assimilation is bit-identical" + what);
+    ok(reused.profit_ == fresh.profit_, "profit is bit-identical" + what);
+    ok(reused.transpiration_ == fresh.transpiration_,
+       "transpiration is bit-identical" + what);
+  }
+}
+
 // The interior arm divides every collar row by the curvature it is handed, and
 // odelia refuses only an exactly zero or non-finite one. So the arm refuses a
 // curvature that is not negative or lies inside the floor, naming the value; the
@@ -3522,6 +3559,7 @@ int main(int argc, char **argv) {
   test_layer_thicknesses();
   test_temperature_parameters_are_settable();
   test_temperature_params_invalidate_cache();
+  test_air_pressure_invalidates_cache();
   test_rd_temperature_response();
   test_operating_collar_refuses_a_flat_or_rising_curvature();
   test_set_traits_matches_a_fresh_leaf();
