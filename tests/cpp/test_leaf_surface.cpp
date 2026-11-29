@@ -2056,6 +2056,29 @@ void test_a_detached_copy_keeps_its_own_clamp_tally() {
   std::vector<std::size_t> expected(phylloptim::CLAMP_SITE_COUNT, 0);
   expected[floor] = 3;
   ok(l.clamp_counts() == expected, "and no other site moved");
+
+  l.add_clamp_counts(shared);
+  l.add_clamp_counts(l);
+  ok(l.clamp_count(floor) == 3,
+     "a leaf that shares the tally, or the leaf itself, adds nothing");
+
+  // The supply model keeps a tally of its own, which nothing counts into yet,
+  // so it is counted into by hand here.
+  const int flux = phylloptim::CLAMP_STOMATAL_FLUX;
+  phylloptim::Leaf rooted = l;
+  rooted.detach_clamp_counts();
+  rooted.roots_.clamps.note(flux);
+  ok(rooted.clamp_count(flux) == 1 && l.clamp_count(flux) == 0,
+     "a detached copy's supply model counts alone too");
+  l.add_clamp_counts(rooted);
+  ok(l.roots_.clamps.at(flux) == 1 && l.clamp_count(flux) == 1 &&
+         l.clamp_count(floor) == 3,
+     "and its counts are added to the source's supply model");
+
+  rooted = l;
+  (void)rooted.leaf_vpd_at(rooted.Tair_ - 30.0);
+  ok(l.clamp_count(floor) == 4,
+     "assigned from its source, a detached copy shares the tally again");
 }
 
 // The floor's two sites answer different questions: every read that floors is

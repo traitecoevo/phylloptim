@@ -2457,7 +2457,7 @@ public:
   };
 
   // This leaf's clamp sites plus the supply model's, one list, summed on read so
-  // that rebuilding the root network cannot detach the tally.
+  // that rebuilding the root network cannot lose the tally.
   std::vector<std::size_t> clamp_counts() const {
     std::vector<std::size_t> out = *clamps.counts;
     const std::vector<std::size_t>& supply = *roots_.clamps.counts;
@@ -2475,15 +2475,22 @@ public:
   }
   // A copy of a leaf counts into the tally of the leaf it was copied from, and
   // the counts are not synchronised. A copy that is to solve while another does,
-  // on a thread of its own, calls detach_clamp_counts() first: it then counts
-  // into an empty tally nothing else holds. add_clamp_counts() adds another
-  // leaf's counts to this one's, which is how a detached copy reports back.
+  // on a thread of its own, calls detach_clamp_counts() first: it and its supply
+  // model then count into empty tallies nothing else holds. ⚠️ Assigning a leaf
+  // to a detached one shares the source's tallies again, so a copy refreshed by
+  // assignment is detached again, after its counts have been added back.
   void detach_clamp_counts() {
     clamps.detach();
     roots_.clamps.detach();
   }
+  // Adds another leaf's counts to this one's, the leaf's to the leaf's and the
+  // supply model's to the supply model's: how a detached copy reports back. It
+  // writes the tally every plain copy of this leaf shares, so it is called with
+  // none of them solving. The other leaf keeps its counts: clear or detach it
+  // before it is added again. A leaf that shares this one's tally adds nothing.
   void add_clamp_counts(const Leaf& other) const {
-    clamps.add(other.clamp_counts());
+    clamps.add(other.clamps);
+    roots_.clamps.add(other.roots_.clamps);
   }
 
   // Counted from the last enumerator, so an appended kind is inside it; size a

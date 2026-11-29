@@ -1,6 +1,6 @@
 # phylloptim 0.42.3
 
-- `Leaf::detach_clamp_counts()` gives a copied leaf a clamp tally of its own, where it otherwise counts into the tally of the leaf it was copied from, and `Leaf::add_clamp_counts()` adds another leaf's counts to this one's. The shared tally is not synchronised, so a caller solving copies on several threads detaches each and adds its counts back (traitecoevo/plant#903). No result moves.
+- `Leaf::detach_clamp_counts()` gives a copied leaf a clamp tally of its own, where it otherwise counts into the tally of the leaf it was copied from, and `Leaf::add_clamp_counts()` adds another leaf's counts to this one's. The shared tally is not synchronised, so a caller solving copies on several threads detaches each and adds its counts back (#291, traitecoevo/plant#903). No result moves.
 
 # phylloptim 0.42.2
 
