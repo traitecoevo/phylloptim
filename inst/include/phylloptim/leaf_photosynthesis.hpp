@@ -39,7 +39,8 @@ inline T Leaf::peak_arrh_curve(double Ea, const T& ref_value, const V& leaf_temp
 // missing here is served stale with no error; `photo_temp_key_size` makes a
 // mismatched list a compile error. Compared by ==, so one ULP invalidates.
 inline std::array<double, Leaf::photo_temp_key_size> Leaf::photo_temp_key() const {
-  return {leaf_temp_, atm_o2_kpa_,
+  // Its size deduced, so a list shorter than the key fails to compile too.
+  return std::array{leaf_temp_, atm_o2_kpa_,
           // km_ reads the air pressure, as umol_per_mol_to_Pa_.
           atm_kpa_,
           vcmax_25, vcmax_ha_, vcmax_H_d_, vcmax_d_S_,
@@ -54,7 +55,10 @@ inline std::array<double, Leaf::photo_temp_key_size> Leaf::photo_temp_key() cons
           // set_physiology bypasses this cache with the gate on; drop that bypass
           // and every input the block reads must join this key. Without the gate,
           // switching it off would be served the gate-on block.
-          double(use_thermal_damage_)};
+          double(use_thermal_damage_),
+          // Likewise bypassed: a solve leaves the block at its last candidate's
+          // leaf temperature, which switching the gate off must not be served.
+          double(use_energy_balance_)};
 }
 
 // The temperature-dependent photosynthetic parameters at `leaf_temp`, in the

@@ -73,8 +73,8 @@ assimilation by percent, not by rounding.}
 (defaulted if omitted), and each \code{psi_soil} is one value rather than a
 profile.}
 
-\item{reuse}{solve every row with one \code{Leaf} object (\code{TRUE}) or construct a
-fresh one per row (\code{FALSE}, the default). Reuse is faster because the
+\item{reuse}{solve every row with one \code{Leaf} object (\code{TRUE}, the default) or
+construct a fresh one per row (\code{FALSE}). Reuse is faster because the
 vulnerability tables are built once, and it is safe -- every exit from the
 solve writes its own outputs. \code{FALSE} exists so that can be checked rather
 than assumed, and the package's tests do check it.}

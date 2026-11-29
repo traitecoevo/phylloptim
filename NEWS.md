@@ -1,7 +1,10 @@
 # phylloptim 0.42.3
 
-- A leaf supplied again at another air pressure now forms its Michaelis constant at that pressure. With the leaf temperature, O2 and traits unchanged it kept the `km` of the first pressure it saw, because the cache of temperature-dependent parameters was not keyed on `atm_kpa` (#292).
-- Results move only for one `Leaf` reused across air pressures with the energy balance and thermal damage off: `leaf_solve()` at its default `reuse = TRUE` over rows that differ in `atm_kpa`, or `set_drivers()` again on a solved leaf. At `leaf_solve()`'s default drivers a row at 90 kPa after one at 101.3 was 1.5% low in assimilation, and one at 70 kPa 5% low. A leaf supplied once, the gradients and the golden files do not move.
+- A leaf supplied again at another air pressure now forms its Michaelis constant at that pressure. With the leaf temperature, O2 and traits unchanged it kept the `km` of the first pressure it saw, because the cache of temperature-dependent parameters was not keyed on `atm_kpa` (#293).
+- That moves results for one `Leaf` reused across air pressures with the energy balance and thermal damage off: `leaf_solve()` at its default `reuse = TRUE` over rows that differ in `atm_kpa`, or `set_drivers()` again on the same leaf. At `psi_soil = 1` and `leaf_solve()`'s other defaults a row at 90 kPa after one at 101.3 was 1.5% low in assimilation, and one at 70 kPa 5% low.
+- A leaf solved with the energy balance on, then switched off (`use_energy_balance_`) and supplied the same drivers, now re-forms those parameters at the air temperature. It kept the ones from the last leaf temperature the solve tried: 19% low in assimilation for a leaf 2.7 C above air at 30 C.
+- A `set_physiology()` refused for an unset `R_d_25`, or for a thermal cost with `T50` not above `Tcrit`, no longer leaves the cache valid over the parameters it had half written.
+- A leaf supplied once, the gradients and the golden files do not move.
 
 # phylloptim 0.42.2
 

@@ -2279,8 +2279,8 @@ void test_temperature_params_invalidate_cache() {
 // A driver reaches the block through a derived member: km_ reads the air pressure
 // as umol_per_mol_to_Pa_. So a leaf supplied again at another pressure, with the
 // temperature, O2 and traits bit-equal, must not be served the block it formed at
-// the first one. Solved first, so the cache is warm; compared bit for bit with a
-// leaf that only ever saw the second pressure.
+// the first one. Compared bit for bit with a leaf that only ever saw the second
+// pressure.
 void test_air_pressure_invalidates_cache() {
   printf("re-supplying at another air pressure invalidates the cache\n");
   const Drivers d;
@@ -2311,6 +2311,38 @@ void test_air_pressure_invalidates_cache() {
     ok(reused.transpiration_ == fresh.transpiration_,
        "transpiration is bit-identical" + what);
   }
+}
+
+// The block refuses an unset R_d_25 after it has written vcmax_ and jmax_, so a
+// refused call leaves a block that matches no key. The cache must not stay
+// valid over it: with the parameter restored, the first drivers recompute.
+void test_refused_temperature_block_is_not_cached() {
+  printf("a refused temperature block is not served from the cache\n");
+  const Drivers d;
+  Drivers hot = d;
+  hot.leaf_temp = 35.0;
+  auto supply = [](phylloptim::Leaf &l, const Drivers &d) {
+    l.set_physiology(fixture::root_network({1.0 / d.area_leaf}, {1.0}), d.PPFD,
+                     {2.0}, {1.0}, d.K_s * d.theta / d.h, d.atm_vpd, d.ca,
+                     d.leaf_temp, d.atm_o2_kpa, d.atm_kpa);
+  };
+  phylloptim::Leaf l = make_leaf(d, {2.0}, {1.0});
+  const double vcmax_25C = l.vcmax_;
+  const double R_d_25 = l.R_d_25;
+
+  l.R_d_25 = std::numeric_limits<double>::quiet_NaN();
+  bool refused = false;
+  try {
+    supply(l, hot);
+  } catch (const std::exception &) {
+    refused = true;
+  }
+  ok(refused, "an unset R_d_25 is refused");
+  ok(l.vcmax_ != vcmax_25C, "and the refused call had already moved vcmax_");
+
+  l.R_d_25 = R_d_25;
+  supply(l, d);
+  ok(l.vcmax_ == vcmax_25C, "restored, the first drivers recompute the block");
 }
 
 // The interior arm divides every collar row by the curvature it is handed, and
@@ -3560,6 +3592,7 @@ int main(int argc, char **argv) {
   test_temperature_parameters_are_settable();
   test_temperature_params_invalidate_cache();
   test_air_pressure_invalidates_cache();
+  test_refused_temperature_block_is_not_cached();
   test_rd_temperature_response();
   test_operating_collar_refuses_a_flat_or_rising_curvature();
   test_set_traits_matches_a_fresh_leaf();

@@ -865,8 +865,8 @@ public:
   double transpiration_cache_value_ = 0.0;
 
   // Cache of the block seated in set_physiology from the leaf temperature, O2
-  // and air pressure, reused while photo_temp_key() is unchanged. electron_transport_ reads PPFD_
-  // and is not cached.
+  // and air pressure, reused while photo_temp_key() is unchanged.
+  // electron_transport_ reads PPFD_ and is not cached.
   bool   photo_temp_cached_ = false;
   // The leaf temperature the block holds. Kernels reading the pack must read this,
   // not `leaf_temp_` (air temperature on the energy-balance path); test_leaf's
@@ -875,7 +875,7 @@ public:
   // The key is every input of update_temperature_dependent_params(), traits
   // included (hazard 10). ⚠️ A member added to that block and left out of
   // photo_temp_key() is served stale, silently.
-  static constexpr int photo_temp_key_size = 24;
+  static constexpr int photo_temp_key_size = 25;
   std::array<double, photo_temp_key_size> photo_temp_cache_key_{};
   std::array<double, photo_temp_key_size> photo_temp_key() const;
   // ⚠️ Kept only for plant's bindings, like psi_leaf (hazard 7).
@@ -3004,7 +3004,7 @@ inline void Leaf::set_physiology(const RootNetwork& root_network, double PPFD, c
    // stom_cond_CO2() are defined before a solve re-seats it.
    set_leaf_vpd(leaf_temp_);
 
-   // Temperature/O2 block, cached on photo_temp_key() (hazard 10). Bypassed with
+   // The temperature block, cached on photo_temp_key() (hazard 10). Bypassed with
    // the energy balance on (re-seated per candidate at Tleaf) and with the damage
    // gate on (it reads A_, I_ and D_, which the key does not hold).
    const std::array<double, photo_temp_key_size> photo_key = photo_temp_key();
@@ -3015,6 +3015,9 @@ inline void Leaf::set_physiology(const RootNetwork& root_network, double PPFD, c
      // Cache hit: only electron_transport_ reads the per-call PPFD_.
      electron_transport_ = electron_transport();
    } else {
+     // Not valid until the block is whole: the update refuses a bad input
+     // after its first writes.
+     photo_temp_cached_ = false;
      update_temperature_dependent_params(leaf_temp_);
      photo_temp_cache_key_ = photo_key;
      photo_temp_cached_ = true;

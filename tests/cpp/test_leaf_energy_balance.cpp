@@ -705,6 +705,41 @@ void test_energy_balance_collar_solve_finds_the_maximum() {
   ok(worst_dprofit < 1e-6, "and never finds MORE: the solver is at the maximum");
 }
 
+// With the gate on, each candidate re-seats the temperature block at its own
+// leaf temperature, so the block a solve leaves is not the one set_physiology
+// seated. The gate is in the cache's key for that reason: switched off at
+// unchanged drivers, the leaf must not be served the last candidate's block.
+void test_energy_balance_gate_off_reseats_the_block() {
+  printf("energy balance: switched off, the leaf is one never switched on\n");
+  Drivers d;
+  d.leaf_temp = 30.0;
+  d.PPFD = 1500.0;
+  const std::vector<double> psi{1.0}, depth{1.0};
+  const std::vector<double> root{1.0 / d.area_leaf};
+
+  phylloptim::Leaf l = make_pm_leaf(d, psi, depth, true);
+  l.find_root_collar_psi();
+  ok(l.Tleaf_ != d.leaf_temp && l.photo_temp_ == l.Tleaf_,
+     "the solve left the block at a leaf temperature off the air's");
+
+  l.use_energy_balance_ = false;
+  l.set_physiology(fixture::root_network(root, depth), d.PPFD, psi, depth,
+                   d.K_s * d.theta / d.h, d.atm_vpd, d.ca, d.leaf_temp,
+                   d.atm_o2_kpa, d.atm_kpa);
+  l.find_root_collar_psi();
+
+  phylloptim::Leaf never = make_pm_leaf(d, psi, depth, false);
+  never.find_root_collar_psi();
+  ok(l.photo_temp_ == never.photo_temp_, "the block is at the air temperature");
+  ok(l.vcmax_ == never.vcmax_ && l.jmax_ == never.jmax_ && l.km_ == never.km_ &&
+         l.R_d_ == never.R_d_,
+     "vcmax, jmax, km and R_d are bit-identical");
+  ok(l.opt_root_psi_ == never.opt_root_psi_, "the collar is bit-identical");
+  ok(l.assim_colimited_ == never.assim_colimited_,
+     "assimilation is bit-identical");
+  ok(l.profit_ == never.profit_, "profit is bit-identical");
+}
+
 // Gate-off inertness, proved by POISONING rather than by a recorded value. The
 // golden file already pins values; what it cannot say is that the energy-balance
 // inputs are never *read* when the gate is off. Setting them to NaN and demanding
@@ -1794,6 +1829,7 @@ void run_energy_balance() {
   test_energy_balance_flux_ceiling();
   test_dprofit_dpsi_leaf_matches_a_finite_difference_energy_balance();
   test_leaf_temperature_is_reported();
+  test_energy_balance_gate_off_reseats_the_block();
   test_shutdown_reports_one_temperature();
   test_zero_E_branch_derives_its_own_block();
   test_energy_balance_path_runs();
