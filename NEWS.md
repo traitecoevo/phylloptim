@@ -1,3 +1,8 @@
+# phylloptim 0.42.0.1
+
+- A maintenance release: 0.42.0 with the one change below and nothing from 0.42.1 or 0.42.2, so a consumer pinned to 0.42.0 can take it with no result moving. The same change is in 0.42.3.
+- `Leaf::detach_clamp_counts()` gives a copied leaf a clamp tally of its own, where it otherwise counts into the tally of the leaf it was copied from, and `Leaf::add_clamp_counts()` adds another leaf's counts to this one's. The shared tally is not synchronised, so a caller solving copies on several threads detaches each and adds its counts back (#291, traitecoevo/plant#903). No result moves.
+
 # phylloptim 0.42.0
 
 - With the energy balance on, the leaf-to-air vapour deficit's floor at the dew point is smooth: `vpd_leaf_min + w softplus((d - vpd_leaf_min) / w)` at `w = vpd_leaf_floor_width` (0.005 kPa), in place of `max(d, vpd_leaf_min)`. The hard floor was a kink in the marginal profit. An optimum could sit on it over a range of drivers, and the derivative surface's collar row there was wrong: 0.007 against a re-solve's zero. `Leaf::leaf_vpd_slope_at` is the deficit's slope in leaf temperature (#284, traitecoevo/plant#819).

@@ -52,6 +52,15 @@ inline const char* clamp_site_name(int site) {
 // The tally, behind a shared pointer so a copy still reports: plant copies its
 // strategy per cohort and discards it, which would take a plain member's counts
 // with it.
+//
+// The counts are plain integers, so two copies sharing a tally must not solve at
+// the same time. A copy that will, on a thread of its own, takes a tally of its
+// own first (detach), and its counts are added back afterwards (add).
+//
+// detach() leaves the old tally to whoever else holds it and starts this one
+// empty, so counts only this object held are gone. Assigning one counter to
+// another shares the tally again. add() leaves the other tally as it was, and
+// adds nothing where the two are already one tally.
 struct clamp_counter {
   std::shared_ptr<std::vector<std::size_t>> counts =
     std::make_shared<std::vector<std::size_t>>(CLAMP_SITE_COUNT, 0);
@@ -59,6 +68,17 @@ struct clamp_counter {
   void note(int site) const { ++(*counts)[site]; }
   std::size_t at(int site) const { return (*counts)[site]; }
   void clear() const { counts->assign(CLAMP_SITE_COUNT, 0); }
+  void detach() {
+    counts = std::make_shared<std::vector<std::size_t>>(CLAMP_SITE_COUNT, 0);
+  }
+  void add(const clamp_counter& other) const {
+    if (other.counts == counts) {
+      return;
+    }
+    for (std::size_t i = 0; i < counts->size() && i < other.counts->size(); ++i) {
+      (*counts)[i] += (*other.counts)[i];
+    }
+  }
 };
 
 }  // namespace phylloptim

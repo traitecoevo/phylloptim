@@ -1943,6 +1943,63 @@ void test_the_vapour_deficit_floor_is_counted() {
      "the site is named");
 }
 
+// A copy counts into its source's tally until it is detached; detached, it
+// counts alone, and its counts are added back by hand.
+void test_a_detached_copy_keeps_its_own_clamp_tally() {
+  printf("a detached copy keeps its own clamp tally\n");
+  const int floor = phylloptim::CLAMP_VPD_LEAF_FLOOR;
+  Drivers d;
+  phylloptim::Leaf l = make_leaf(d, {1.0}, {1.0});
+  l.use_energy_balance_ = true;
+  l.clear_clamp_counts();
+
+  phylloptim::Leaf shared = l;
+  (void)shared.leaf_vpd_at(shared.Tair_ - 30.0);
+  ok(l.clamp_count(floor) == 1 && shared.clamp_count(floor) == 1,
+     "a plain copy and its source report one tally");
+
+  phylloptim::Leaf own = l;
+  own.detach_clamp_counts();
+  ok(own.clamp_count(floor) == 0 && l.clamp_count(floor) == 1,
+     "a detached copy starts empty and leaves its source's counts alone");
+  (void)own.leaf_vpd_at(own.Tair_ - 30.0);
+  (void)own.leaf_vpd_at(own.Tair_ - 30.0);
+  ok(own.clamp_count(floor) == 2 && l.clamp_count(floor) == 1 &&
+         shared.clamp_count(floor) == 1,
+     "what it counts reaches neither the source nor the source's other copies");
+
+  l.add_clamp_counts(own);
+  ok(l.clamp_count(floor) == 3 && shared.clamp_count(floor) == 3 &&
+         own.clamp_count(floor) == 2,
+     "added back, the source holds both and the copy keeps its own");
+  std::vector<std::size_t> expected(phylloptim::CLAMP_SITE_COUNT, 0);
+  expected[floor] = 3;
+  ok(l.clamp_counts() == expected, "and no other site moved");
+
+  l.add_clamp_counts(shared);
+  l.add_clamp_counts(l);
+  ok(l.clamp_count(floor) == 3,
+     "a leaf that shares the tally, or the leaf itself, adds nothing");
+
+  // The supply model keeps a tally of its own, which nothing counts into yet,
+  // so it is counted into by hand here.
+  const int flux = phylloptim::CLAMP_STOMATAL_FLUX;
+  phylloptim::Leaf rooted = l;
+  rooted.detach_clamp_counts();
+  rooted.roots_.clamps.note(flux);
+  ok(rooted.clamp_count(flux) == 1 && l.clamp_count(flux) == 0,
+     "a detached copy's supply model counts alone too");
+  l.add_clamp_counts(rooted);
+  ok(l.roots_.clamps.at(flux) == 1 && l.clamp_count(flux) == 1 &&
+         l.clamp_count(floor) == 3,
+     "and its counts are added to the source's supply model");
+
+  rooted = l;
+  (void)rooted.leaf_vpd_at(rooted.Tair_ - 30.0);
+  ok(l.clamp_count(floor) == 4,
+     "assigned from its source, a detached copy shares the tally again");
+}
+
 // The floor's two sites answer different questions: every read that floors is
 // the search's incidence, and the seat a solve leaves the leaf on is the state's.
 // A leaf driven to the dew point counts the seat once per solve, whatever the
@@ -2818,6 +2875,7 @@ void run_surface() {
   test_the_position_slope_beside_a_layer_and_an_end();
   test_the_uptake_rows_through_a_layer_potential();
   test_the_vapour_deficit_floor_is_counted();
+  test_a_detached_copy_keeps_its_own_clamp_tally();
   test_the_seated_vapour_deficit_floor_is_counted_once_per_seat();
   test_rows_through_the_dew_point();
   test_supplied_rows_match_a_resolve_at_every_kind();
