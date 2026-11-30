@@ -860,8 +860,8 @@ operating_point <- function(x) {
 ##'   far outside that band pins the optimum against a bound — where the answer
 ##'   describes the bracket rather than the model. [operating_point()]'s
 ##'   `lambda` is how you find a value that means something.
-##' @param reuse solve every row with one `Leaf` object (`TRUE`) or construct a
-##'   fresh one per row (`FALSE`, the default). Reuse is faster because the
+##' @param reuse solve every row with one `Leaf` object (`TRUE`, the default) or
+##'   construct a fresh one per row (`FALSE`). Reuse is faster because the
 ##'   vulnerability tables are built once, and it is safe -- every exit from the
 ##'   solve writes its own outputs. `FALSE` exists so that can be checked rather
 ##'   than assumed, and the package's tests do check it.
