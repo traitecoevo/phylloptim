@@ -1,0 +1,107 @@
+name: plant
+
+# Builds plant's develop branch against THIS checkout of phylloptim and runs
+# plant's leaf and TF24 tests, so a change here that breaks plant fails on its
+# own pull request rather than at plant's next pin bump.
+#
+# plant pins phylloptim twice, by commit in Remotes and by exact version in
+# LinkingTo, so the job removes the first and relaxes the second before
+# resolving: otherwise it would build plant against the pinned phylloptim and
+# test nothing of this one. The step after the install checks that plant was
+# compiled against these headers.
+#
+# A red run here can also come from plant's develop itself. Before reading
+# anything into a failure, check plant's own R-CMD-check on develop.
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  plant:
+    name: plant develop, leaf and TF24 tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    env:
+      GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+      MAKEFLAGS: -j4
+      NOT_CRAN: true
+      TESTTHAT_CPUS: 4
+
+    steps:
+      # Side by side, so neither package's build sees the other's tree.
+      - uses: actions/checkout@v4
+        with:
+          path: phylloptim
+
+      - uses: actions/checkout@v4
+        with:
+          repository: traitecoevo/plant
+          ref: develop
+          path: plant
+
+      - uses: ./phylloptim/.github/actions/working-apt-mirror
+
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: release
+          use-public-rspm: true
+
+      - name: Point plant at this phylloptim
+        working-directory: plant
+        shell: Rscript {0}
+        run: |
+          d <- read.dcf("DESCRIPTION", keep.white = colnames(read.dcf("DESCRIPTION")))
+          edit <- function(field, f) {
+            parts <- trimws(strsplit(d[1, field], ",")[[1]])
+            d[1, field] <<- paste0("\n    ", paste(f(parts[nzchar(parts)]), collapse = ",\n    "))
+          }
+          edit("Remotes", function(p) p[!grepl("/phylloptim(@|$)", p)])
+          edit("LinkingTo", function(p) sub("^phylloptim\\s*\\(.*\\)$", "phylloptim", p))
+          write.dcf(d, "DESCRIPTION", keep.white = colnames(d))
+          cat(readLines("DESCRIPTION"), sep = "\n")
+
+      # plant's own dependencies, with odelia at plant's pin, and phylloptim
+      # from the checkout beside it.
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          working-directory: plant
+          extra-packages: |
+            local::../phylloptim
+            any::testthat
+          install-pandoc: true
+
+      - name: Install plant
+        run: R CMD INSTALL --no-docs plant
+
+      # A header-only LinkingTo dependency leaves no trace in plant's binary,
+      # so this is the only evidence of which phylloptim plant was built with.
+      - name: Check plant was built against this phylloptim
+        shell: Rscript {0}
+        run: |
+          inst <- file.path(find.package("phylloptim"), "include")
+          src <- file.path("phylloptim", "inst", "include")
+          files <- list.files(src, recursive = TRUE)
+          same <- tools::md5sum(file.path(inst, files)) == tools::md5sum(file.path(src, files))
+          if (!all(same %in% TRUE))
+            stop("installed phylloptim headers differ from the checkout: ",
+                 paste(files[!same %in% TRUE], collapse = ", "))
+          cat(length(files), "headers match the checkout\n")
+
+      # Every test file of plant's leaf binding, its TF24 family and the
+      # model registry; about 2.5 minutes serially, against about 40 for
+      # plant's whole suite. Stand gradients and the default baseline (recorded
+      # on macOS only) are left to plant's own CI.
+      - name: Run plant's leaf and TF24 tests
+        working-directory: plant/tests
+        run: |
+          Rscript -e 'testthat::test_check("plant",
+            filter = "^(leaf|environment-TF24|model-tf24[ftw]?|tf24-.+|registry|pm-leaf-demo|atls-leaf-demo)$",
+            reporter = testthat::ProgressReporter$new(show_praise = FALSE))'
