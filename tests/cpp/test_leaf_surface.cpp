@@ -1061,14 +1061,10 @@ void test_supplied_rows_match_a_resolve_at_every_kind() {
   referee_every_curve_with_thermal_damage<false, false>(&compared);
   referee_every_curve_with_thermal_damage<true, false>(&compared);
   referee_every_curve_with_thermal_damage<false, true>(&compared);
-  constexpr int row_floor = 3300;
-  if (shard_count == 1) {
-    ok(compared >= row_floor, "the referee compared at least 3300 rows");
-  } else {
-    // `make parallel` holds the sum of this line over the shards to the floor.
-    printf("referee rows compared in this shard: %d (floor %d over all shards)\n",
-           compared, row_floor);
-  }
+  // Each shard holds its share of the floor, so together they hold all of it.
+  const int row_floor = (3300 + shard_count - 1) / shard_count;
+  ok(compared >= row_floor,
+     "the referee compared at least " + std::to_string(row_floor) + " rows");
 }
 
 // A shut leaf whose roots outlast its stem, so set_shut_state seats the stem at

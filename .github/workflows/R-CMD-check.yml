@@ -35,6 +35,12 @@ jobs:
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
       R_KEEP_PKG_SOURCE: yes
+      # src/ holds four translation units; this compiles them side by side at
+      # both installs, R CMD build's and the check's, as odelia's check does.
+      MAKEFLAGS: -j4
+      # --as-cran holds the parallel package to two children unless this is set;
+      # tests/cpp.R compiles and runs the C++ suite over every core.
+      _R_CHECK_LIMIT_CORES_: false
 
     steps:
       - uses: actions/checkout@v4

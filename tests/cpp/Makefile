@@ -90,10 +90,10 @@ GOLDEN_ARGS ?=
 # ⚠️ EVERY TEST PROGRAM MUST BE NAMED HERE. This Makefile lists its sources
 # explicitly, and that is exactly how tests/validate/ rotted through two interface
 # changes without anyone noticing (#64): a file no build touches compiles in
-# nobody's head. A new .cpp under tests/cpp/ has to be named in eight places, in
+# nobody's head. A new .cpp under tests/cpp/ has to be named in nine places, in
 # four languages, with nothing checking that they agree -- its own rule here,
-# `build` or `bench`, `all`, `clean`, CMakeLists.txt, tests/cpp.R, .Rbuildignore
-# and tests/cpp/.gitignore. Leave it out of one and it is in the same state as
+# `build` or `bench`, `all`, PARALLEL_RUNS, `clean`, CMakeLists.txt, tests/cpp.R,
+# .Rbuildignore and tests/cpp/.gitignore. Leave it out of one and it is in the same state as
 # tests/validate/, with a newer date on it.
 all: build
 	./test_leaf
@@ -120,8 +120,7 @@ smoothness: test_leaf
 # The suite as concurrent processes, which is how CI runs it: build with
 # `make -j`, then `make parallel JOBS=<cores>`. test_leaf runs as JOBS shards (see
 # in_this_shard() in leaf_harness.hpp) beside the other four programs, and each
-# log, kept in parallel-logs/, prints whole once all have finished. No shard alone
-# compares the referee's floor of rows, so the floor is held to their sum here.
+# log, kept in parallel-logs/, prints whole once all have finished.
 JOBS ?= 4
 PARALLEL_RUNS = $(addprefix leaf.,$(shell i=0; while [ $$i -lt $(JOBS) ]; do echo $$i; i=$$((i+1)); done)) \
                 supplied_rows transpose golden primitives
@@ -140,10 +139,6 @@ parallel: build
 	  cat parallel-logs/$$r.log; \
 	  [ "$$(cat parallel-logs/$$r.status)" = 0 ] || { echo "FAILED: $$r"; status=1; }; \
 	done; \
-	cat $(patsubst %,parallel-logs/%.log,$(filter leaf.%,$(PARALLEL_RUNS))) | awk -v n=$(JOBS) \
-	  '/^referee rows compared in this shard:/ { s += $$7; f = $$9; k++ } \
-	   END { printf "\nreferee rows compared over %d shards: %d, floor %d\n", k, s, f; \
-	         exit !(k == n && s >= f) }' || { echo "FAILED: the referee's row floor"; status=1; }; \
 	exit $$status
 
 # One program from several sources, a part per subsystem sharing leaf_harness.hpp,

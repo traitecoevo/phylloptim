@@ -25,7 +25,7 @@
 # no make whatsoever; only its own test harness does, and a `LinkingTo: phylloptim`
 # consumer would inherit a declared dependency they do not have. So the Makefile
 # stays for developers and is left out of the tarball (see .Rbuildignore), and
-# the two translation units are compiled directly here. It is two compiler calls.
+# the sources are compiled directly here.
 
 cpp_dir <- if (dir.exists("cpp")) "cpp" else file.path("tests", "cpp")
 
@@ -62,6 +62,8 @@ if (!nzchar(trimws(cxx))) {
 # --- Where the headers live --------------------------------------------------
 #
 # BH and odelia are LinkingTo, so they are installed whenever this is checked.
+# They are in Suggests as well because --as-cran runs the tests with a library of
+# Depends, Imports and Suggests alone, which leaves LinkingTo out and skipped this.
 
 deps <- vapply(c("phylloptim", "BH", "odelia"),
                function(p) system.file("include", package = p),
@@ -115,28 +117,77 @@ includes <- c("-I", shQuote(deps[["phylloptim"]]),
 # in behind it and so needs an R configured --enable-R-shlib, which a consumer's need
 # not be. CMakeLists.txt states the same exclusion as `if(EXISTS .../src/Tape.cpp)`,
 # and `make all` and cpp-tests.yml both run it from a checkout, where the tape is.
-for (prog in c("test_leaf", "test_supplied_rows", "test_golden", "test_primitives")) {
-  # test_leaf is one program from several sources, a part per subsystem.
-  src <- if (prog == "test_leaf") {
-    c("test_leaf.cpp", sort(Sys.glob("test_leaf_*.cpp")))
-  } else {
-    paste0(prog, ".cpp")
+# --- How many processes ------------------------------------------------------
+#
+# Every source compiles at once, and test_leaf runs as one shard per process
+# beside the other programs (see in_this_shard() in cpp/leaf_harness.hpp).
+# --as-cran sets _R_CHECK_LIMIT_CORES_, which holds the parallel package to two
+# children; CI's workflow lifts it to use every core. Windows cannot fork.
+limit <- tolower(Sys.getenv("_R_CHECK_LIMIT_CORES_"))
+cores <- if (.Platform$OS.type == "windows") {
+  1L
+} else if (limit %in% c("", "false")) {
+  max(1L, parallel::detectCores(), na.rm = TRUE)
+} else {
+  2L
+}
+message("  cores   ", cores)
+
+# Each command is a character vector, run through the shell by system2; returns
+# its output and exit status, all commands at once.
+run_all <- function(cmds) {
+  parallel::mclapply(cmds, function(cmd) {
+    out <- suppressWarnings(system2(cmd[[1]], cmd[-1], stdout = TRUE, stderr = TRUE))
+    status <- attr(out, "status")
+    list(out = out, status = if (is.null(status)) 0L else status)
+  }, mc.cores = cores, mc.preschedule = FALSE)
+}
+
+flags <- c(cxxstd, "-O2", "-ffp-contract=on", "-Wall", "-Wextra",
+           "-Wno-unused-parameter", includes)
+leaf_src <- c("test_leaf.cpp", sort(Sys.glob("test_leaf_*.cpp")))
+leaf_obj <- sub("[.]cpp$", ".o", leaf_src)
+whole <- c("test_supplied_rows", "test_golden", "test_primitives")
+
+compiles <- c(
+  setNames(Map(function(src, obj) c(cxx, flags, "-c", shQuote(src), "-o", shQuote(obj)),
+               leaf_src, leaf_obj), leaf_src),
+  setNames(lapply(whole, function(p) c(cxx, flags, shQuote(paste0(p, ".cpp")),
+                                       "-o", shQuote(p))), paste0(whole, ".cpp")))
+built <- run_all(compiles)
+built[["test_leaf"]] <- if (all(vapply(built[leaf_src], `[[`, 0L, "status") == 0L)) {
+  run_all(list(c(cxx, cxxstd, shQuote(leaf_obj), "-o", "test_leaf")))[[1]]
+} else {
+  list(out = character(), status = 1L)
+}
+for (name in names(built)) {
+  message("\n== ", name)
+  if (length(built[[name]]$out)) message(paste(built[[name]]$out, collapse = "\n"))
+  if (built[[name]]$status != 0) {
+    stop(name, " did not compile (exit ", built[[name]]$status, "). A header in the\n",
+         "  installed package is broken for anything that LinkingTo's it.")
   }
-  message("\n== ", paste(src, collapse = " "))
-  status <- system2(cxx, c(cxxstd, "-O2", "-ffp-contract=on", "-Wall", "-Wextra",
-                           "-Wno-unused-parameter", includes,
-                           shQuote(src), "-o", shQuote(prog)))
-  if (status != 0) {
-    stop(src, " did not compile (exit ", status, "). A header in the installed\n",
-         "  package is broken for anything that LinkingTo's it.")
-  }
-  status <- system2(file.path(".", prog), golden_args)
-  if (status != 0) {
-    stop(prog, " failed (exit ", status, ").\n",
-         "  If this was test_primitives, read its per-TIER table first: the lowest\n",
-         "  tier that moved is the cause and the ones above it are consequences.\n",
-         "  If this was the golden comparison, read the worst-relative-difference\n",
-         "  line it printed first: ~1e-15 is cross-platform libm and not a\n",
-         "  regression, ~1e-4 is a real change in behaviour.")
-  }
+}
+
+runs <- c(
+  setNames(lapply(seq_len(cores) - 1L, function(i)
+    c("./test_leaf", "--shard", paste0(i, "/", cores))),
+    paste0("test_leaf shard ", seq_len(cores) - 1L, "/", cores)),
+  list(test_supplied_rows = "./test_supplied_rows",
+       test_golden = c("./test_golden", golden_args),
+       test_primitives = c("./test_primitives", golden_args)))
+ran <- run_all(runs)
+failed <- character()
+for (name in names(ran)) {
+  message("\n== ", name)
+  message(paste(ran[[name]]$out, collapse = "\n"))
+  if (ran[[name]]$status != 0) failed <- c(failed, name)
+}
+if (length(failed)) {
+  stop(paste(failed, collapse = ", "), " failed.\n",
+       "  If test_primitives failed, read its per-TIER table first: the lowest\n",
+       "  tier that moved is the cause and the ones above it are consequences.\n",
+       "  If the golden comparison failed, read the worst-relative-difference\n",
+       "  line it printed first: ~1e-15 is cross-platform libm and not a\n",
+       "  regression, ~1e-4 is a real change in behaviour.")
 }
