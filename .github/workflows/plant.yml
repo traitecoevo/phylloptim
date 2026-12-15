@@ -5,9 +5,11 @@ name: plant
 # own pull request rather than at plant's next pin bump.
 #
 # plant pins phylloptim twice, by commit in Remotes and by exact version in
-# LinkingTo, so the job removes the first and relaxes the second before
-# resolving: otherwise it would build plant against the pinned phylloptim and
-# test nothing of this one. The step after the install checks that plant was
+# LinkingTo, so the job removes the first and sets the second to this
+# checkout's version before resolving: otherwise it would build plant against
+# the pinned phylloptim and test nothing of this one. The version stays exact
+# because plant's test-registry.R reads it to check that its registry links
+# resolve in the phylloptim it was built against. The step after the install checks that plant was
 # compiled against these headers.
 #
 # A red run here can also come from plant's develop itself. Before reading
@@ -64,7 +66,9 @@ jobs:
             d[1, field] <<- paste0("\n    ", paste(f(parts[nzchar(parts)]), collapse = ",\n    "))
           }
           edit("Remotes", function(p) p[!grepl("/phylloptim(@|$)", p)])
-          edit("LinkingTo", function(p) sub("^phylloptim\\s*\\(.*\\)$", "phylloptim", p))
+          version <- read.dcf("../phylloptim/DESCRIPTION", "Version")[[1]]
+          edit("LinkingTo", function(p)
+            sub("^phylloptim\\s*\\(.*\\)$", sprintf("phylloptim (== %s)", version), p))
           write.dcf(d, "DESCRIPTION", keep.white = colnames(d))
           cat(readLines("DESCRIPTION"), sep = "\n")
 
