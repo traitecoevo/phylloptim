@@ -119,11 +119,19 @@ jobs:
             echo "args=--cross-platform" >> "$GITHUB_OUTPUT"
           fi
 
+      # One process per core: the build with -j, then `make parallel`, which runs
+      # test_leaf as shards beside the other four programs. The suite is the same
+      # as `make all`'s, split across processes; see that target in the Makefile.
       - name: Build and run
         env:
           CXX: ${{ matrix.cxx }}
         run: |
-          make -C tests/cpp \
+          jobs=$(getconf _NPROCESSORS_ONLN)
+          make -C tests/cpp -j"$jobs" build \
+            CXX="$CXX" \
+            ODELIA_INC="$GITHUB_WORKSPACE/odelia/inst/include" \
+            BH_INC="${{ steps.boost.outputs.inc }}"
+          make -C tests/cpp parallel JOBS="$jobs" \
             CXX="$CXX" \
             ODELIA_INC="$GITHUB_WORKSPACE/odelia/inst/include" \
             BH_INC="${{ steps.boost.outputs.inc }}" \
@@ -141,7 +149,7 @@ jobs:
         env:
           CXX: ${{ matrix.cxx }}
         run: |
-          make -C tests/cpp bench_solve bench_gradient \
+          make -C tests/cpp -j"$(getconf _NPROCESSORS_ONLN)" bench_solve bench_gradient \
             CXX="$CXX" \
             ODELIA_INC="$GITHUB_WORKSPACE/odelia/inst/include" \
             BH_INC="${{ steps.boost.outputs.inc }}"
@@ -152,6 +160,11 @@ jobs:
       # right headers and exclude the Rcpp-dependent ones, that find_package
       # produces a usable target, and that the whole thing works on a runner
       # where R has never been installed.
+      #
+      # ctest leaves out test_leaf and test_golden, which "Build and run" has just
+      # run from the same sources at -O2 and which are most of the suite's time
+      # (CMake's Release is -O3, at which the goldens are bit-identical on macOS);
+      # the rest run, so the programs CMake builds are seen to work.
       - name: Build, test and install through CMake (no R)
         env:
           CXX: ${{ matrix.cxx }}
@@ -160,8 +173,8 @@ jobs:
             -DCMAKE_CXX_COMPILER="$CXX" \
             -DPHYLLOPTIM_ODELIA_INCLUDE_DIR="$GITHUB_WORKSPACE/odelia/inst/include" \
             -DPHYLLOPTIM_BOOST_INCLUDE_DIR="${{ steps.boost.outputs.inc }}"
-          cmake --build build-cmake -j 3
-          ctest --test-dir build-cmake --output-on-failure
+          cmake --build build-cmake --parallel "$(getconf _NPROCESSORS_ONLN)"
+          ctest --test-dir build-cmake --output-on-failure -E '^(leaf_unit|leaf_golden)$'
           cmake --install build-cmake --prefix "$GITHUB_WORKSPACE/cmake-prefix"
 
       # An installed phylloptim must be consumable by find_package, and must NOT have

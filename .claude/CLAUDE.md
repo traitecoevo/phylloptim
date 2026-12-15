@@ -75,6 +75,7 @@ Family context lives in [`plant-meta`](https://github.com/traitecoevo/plant-meta
 
 ```sh
 make -C tests/cpp                    # builds and runs the five programs
+make -C tests/cpp -j8 build && make -C tests/cpp parallel JOBS=8   # the same, test_leaf sharded over processes, as CI runs it
 make -C tests/cpp bench              # bench_solve and bench_gradient (not in `make all`)
 make -C tests/cpp smoothness         # #183's acceptance sweep alone; run it on every PR that touches the solve
 make -C tests/cpp golden             # regenerate operating_points.tsv -- deliberately only

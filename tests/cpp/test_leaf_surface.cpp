@@ -426,9 +426,17 @@ void test_tf24_floor_rows_at_a_price() {
 // surface that starts reading one fails here by name. Every other row is held
 // to the tolerance below, and every read parameter must be compared somewhere,
 // so a wrong row in any of them fails.
+// Every shard counts every call and the calls it ran, so that each holds the
+// share of the row floor its calls carry; the shares sum to the whole floor.
+int referee_calls = 0;
+int referee_calls_run = 0;
+
 template <phylloptim::Leaf::CostCurve K, bool EB = false, bool Single = false,
           bool LeafRoute = false, bool Damage = false>
 void referee_every_parameter_at_every_kind(int* compared_out) {
+  ++referee_calls;
+  if (!in_this_shard()) return;
+  ++referee_calls_run;
   using T = odelia::ode::tangent_scalar<double>;
   using Kind = phylloptim::Leaf::OperatingPointKind;
   using CC = phylloptim::Leaf::CostCurve;
@@ -1060,7 +1068,9 @@ void test_supplied_rows_match_a_resolve_at_every_kind() {
   referee_every_curve_with_thermal_damage<false, false>(&compared);
   referee_every_curve_with_thermal_damage<true, false>(&compared);
   referee_every_curve_with_thermal_damage<false, true>(&compared);
-  ok(compared >= 3300, "the referee compared at least 3300 rows");
+  const int row_floor = (3300 * referee_calls_run + referee_calls - 1) / referee_calls;
+  ok(compared >= row_floor,
+     "the referee compared at least " + std::to_string(row_floor) + " rows");
 }
 
 // A shut leaf whose roots outlast its stem, so set_shut_state seats the stem at
@@ -2938,31 +2948,35 @@ void test_outputs_agree_with_the_solve() {
 }  // namespace
 
 void run_surface() {
-  test_scalar_forms_are_the_double_forms();
-  test_a_profitmax_draw_outlives_its_supply();
-  test_outputs_agree_with_the_solve();
-  test_surface_reduces_tf24_floor_to_tf24();
-  test_pack_kernels_are_the_models_own();
-  test_light_reaches_carbon_with_a_row();
-  test_every_answered_point_hands_over_finite_rows();
-  test_a_replay_hands_over_the_rows_its_solve_did();
-  test_a_dry_pin_meets_the_interior_answer_continuously();
-  test_held_coordinates_move_no_row();
-  test_held_coordinates_are_refused_off_their_point();
-  test_held_coordinates_at_a_prescribed_collar_move_no_row();
-  test_the_curvature_leaves_its_point_as_it_found_it();
-  test_the_slope_is_one_slope_in_either_coordinate();
-  test_the_marginal_slope_is_smooth_at_a_layer_potential();
-  test_the_position_slope_beside_a_layer_and_an_end();
-  test_the_uptake_rows_through_a_layer_potential();
-  test_the_draw_is_linear_through_a_gravity_balance();
-  test_the_draw_differences_at_a_kink();
-  test_the_vapour_deficit_floor_is_counted();
-  test_a_detached_copy_keeps_its_own_clamp_tally();
-  test_the_seated_vapour_deficit_floor_is_counted_once_per_seat();
-  test_rows_through_the_dew_point();
-  test_supplied_rows_match_a_resolve_at_every_kind();
-  test_shut_leaf_seated_at_its_collar_bills_the_roots_nothing();
-  test_surface_refuses_a_curve_it_was_not_solved_on();
-  test_tf24_floor_rows_at_a_price();
+  if (in_this_shard()) {
+    test_scalar_forms_are_the_double_forms();
+    test_a_profitmax_draw_outlives_its_supply();
+    test_outputs_agree_with_the_solve();
+    test_surface_reduces_tf24_floor_to_tf24();
+    test_pack_kernels_are_the_models_own();
+    test_light_reaches_carbon_with_a_row();
+    test_every_answered_point_hands_over_finite_rows();
+    test_a_replay_hands_over_the_rows_its_solve_did();
+    test_a_dry_pin_meets_the_interior_answer_continuously();
+    test_held_coordinates_move_no_row();
+    test_held_coordinates_are_refused_off_their_point();
+    test_held_coordinates_at_a_prescribed_collar_move_no_row();
+    test_the_curvature_leaves_its_point_as_it_found_it();
+    test_the_slope_is_one_slope_in_either_coordinate();
+    test_the_marginal_slope_is_smooth_at_a_layer_potential();
+    test_the_position_slope_beside_a_layer_and_an_end();
+    test_the_uptake_rows_through_a_layer_potential();
+    test_the_draw_is_linear_through_a_gravity_balance();
+    test_the_draw_differences_at_a_kink();
+    test_the_vapour_deficit_floor_is_counted();
+    test_a_detached_copy_keeps_its_own_clamp_tally();
+    test_the_seated_vapour_deficit_floor_is_counted_once_per_seat();
+    test_rows_through_the_dew_point();
+  }
+  test_supplied_rows_match_a_resolve_at_every_kind();  // a unit per referee call
+  if (in_this_shard()) {
+    test_shut_leaf_seated_at_its_collar_bills_the_roots_nothing();
+    test_surface_refuses_a_curve_it_was_not_solved_on();
+    test_tf24_floor_rows_at_a_price();
+  }
 }

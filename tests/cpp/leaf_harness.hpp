@@ -35,6 +35,17 @@ inline int failures = 0;
 
 inline int checks = 0;
 
+// Shards, so that `make parallel` can run test_leaf as several processes at once.
+// The suite is cut into units, each part and each call of the surface's referee,
+// and shard i of n runs the units whose index is i modulo n. Every shard must pass
+// the same gates in the same order, so a gate never sits inside code another gate
+// can skip.
+inline int shard_index = 0;
+inline int shard_count = 1;
+inline int shard_unit = 0;
+
+inline bool in_this_shard() { return shard_unit++ % shard_count == shard_index; }
+
 inline void ok(bool pass, const std::string &what) {
   ++checks;
   if (!pass) {

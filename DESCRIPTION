@@ -37,10 +37,12 @@ Imports:
     utils
 LinkingTo: Rcpp, BH, odelia (>= 0.11.2)
 Suggests:
+    BH,
     codetools,
     dplyr,
     ggplot2,
     knitr,
+    odelia (>= 0.11.2),
     rmarkdown,
     testthat (>= 3.0.0),
     tibble,

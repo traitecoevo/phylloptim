@@ -74,7 +74,7 @@ DEP_INC  = $(ODELIA_INC) $(BH_INC)
 SYS_INC  = $(foreach d,$(filter-out /usr/include /usr/include/,$(strip $(DEP_INC))),-isystem $(d))
 INCLUDES = -I$(PHYLLOPTIM_INC) $(SYS_INC)
 
-.PHONY: all build clean golden psi-leaf-golden primitives-golden bench smoothness
+.PHONY: all build clean golden psi-leaf-golden primitives-golden bench smoothness parallel
 # The suite's own headers are prerequisites too: root_network.hpp holds the two
 # ex-`Leaf`-default constants the golden file's bit-exactness depends on, so a
 # stale rebuild after editing it would be a silently wrong baseline.
@@ -90,10 +90,10 @@ GOLDEN_ARGS ?=
 # ⚠️ EVERY TEST PROGRAM MUST BE NAMED HERE. This Makefile lists its sources
 # explicitly, and that is exactly how tests/validate/ rotted through two interface
 # changes without anyone noticing (#64): a file no build touches compiles in
-# nobody's head. A new .cpp under tests/cpp/ has to be named in eight places, in
+# nobody's head. A new .cpp under tests/cpp/ has to be named in nine places, in
 # four languages, with nothing checking that they agree -- its own rule here,
-# `build` or `bench`, `all`, `clean`, CMakeLists.txt, tests/cpp.R, .Rbuildignore
-# and tests/cpp/.gitignore. Leave it out of one and it is in the same state as
+# `build` or `bench`, `all`, PARALLEL_RUNS, `clean`, CMakeLists.txt, tests/cpp.R,
+# .Rbuildignore and tests/cpp/.gitignore. Leave it out of one and it is in the same state as
 # tests/validate/, with a newer date on it.
 all: build
 	./test_leaf
@@ -117,10 +117,40 @@ bench: bench_solve bench_gradient
 smoothness: test_leaf
 	./test_leaf smoothness
 
-# One program from several sources, a part per subsystem sharing leaf_harness.hpp.
+# The suite as concurrent processes, which is how CI runs it: build with
+# `make -j`, then `make parallel JOBS=<cores>`. test_leaf runs as JOBS shards (see
+# in_this_shard() in leaf_harness.hpp) beside the other four programs, and each
+# log, kept in parallel-logs/, prints whole once all have finished.
+JOBS ?= 4
+PARALLEL_RUNS = $(addprefix leaf.,$(shell i=0; while [ $$i -lt $(JOBS) ]; do echo $$i; i=$$((i+1)); done)) \
+                supplied_rows transpose golden primitives
+parallel: build
+	@case "$(JOBS)" in ''|*[!0-9]*|0) echo "JOBS must be a positive integer, not '$(JOBS)'"; exit 2 ;; esac; \
+	mkdir -p parallel-logs; rm -f parallel-logs/*.status; \
+	for r in $(PARALLEL_RUNS); do \
+	  case $$r in \
+	    leaf.*) cmd="./test_leaf --shard $${r#leaf.}/$(JOBS)" ;; \
+	    golden|primitives) cmd="./test_$$r $(GOLDEN_ARGS)" ;; \
+	    *) cmd="./test_$$r" ;; \
+	  esac; \
+	  ( echo "== $$cmd"; $$cmd; echo $$? > parallel-logs/$$r.status ) > parallel-logs/$$r.log 2>&1 & \
+	done; \
+	wait; status=0; \
+	for r in $(PARALLEL_RUNS); do \
+	  cat parallel-logs/$$r.log; \
+	  [ "$$(cat parallel-logs/$$r.status)" = 0 ] || { echo "FAILED: $$r"; status=1; }; \
+	done; \
+	exit $$status
+
+# One program from several sources, a part per subsystem sharing leaf_harness.hpp,
+# compiled an object per source so that `make -j` builds the parts at once.
 LEAF_SOURCES = test_leaf.cpp $(wildcard test_leaf_*.cpp)
-test_leaf: $(LEAF_SOURCES) $(HEADERS)
-	$(CXX) $(CXXSTD) $(OPT) $(FP) $(WARN) $(INCLUDES) $(LEAF_SOURCES) -o $@
+LEAF_OBJECTS = $(LEAF_SOURCES:.cpp=.o)
+test_leaf: $(LEAF_OBJECTS)
+	$(CXX) $(LEAF_OBJECTS) -o $@
+
+$(LEAF_OBJECTS): %.o: %.cpp $(HEADERS)
+	$(CXX) $(CXXSTD) $(OPT) $(FP) $(WARN) $(INCLUDES) -c $< -o $@
 
 # The one row this surface SUPPLIES rather than records, against a difference of
 # the function it claims to describe. A difference of anything downstream is
@@ -174,4 +204,5 @@ primitives-golden: test_primitives
 
 clean:
 	rm -f test_leaf test_supplied_rows test_transpose test_golden test_primitives \
-	      bench_solve bench_gradient probe_tape_regions
+	      bench_solve bench_gradient probe_tape_regions $(LEAF_OBJECTS) \
+	      parallel-logs/*.log parallel-logs/*.status

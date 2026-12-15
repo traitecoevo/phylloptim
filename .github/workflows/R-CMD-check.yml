@@ -35,6 +35,12 @@ jobs:
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
       R_KEEP_PKG_SOURCE: yes
+      # src/ holds four translation units; this compiles them side by side at
+      # both installs, R CMD build's and the check's, as odelia's check does.
+      MAKEFLAGS: -j4
+      # --as-cran holds the parallel package to two children unless this is set;
+      # tests/cpp.R compiles and runs the C++ suite over every core.
+      _R_CHECK_LIMIT_CORES_: false
 
     steps:
       - uses: actions/checkout@v4
@@ -91,6 +97,12 @@ jobs:
           # is what a LinkingTo consumer gets, and is a different thing from what
           # cpp-tests.yml builds.
           args: 'c("--no-manual", "--as-cran")'
+
+      # R CMD check prints a test file's output only when it fails, so without
+      # this a skip in tests/cpp.R is invisible.
+      - name: Show the C++ suite's log from R CMD check
+        if: always()
+        run: cat check/phylloptim.Rcheck/tests/cpp.Rout* || echo "no tests/cpp.Rout was written"
 
       # R CMD check runs the tests from an unpacked copy with no README.md, no
       # R/ sources and no Doxygen XML, so test-readme.R and test-registry.R's

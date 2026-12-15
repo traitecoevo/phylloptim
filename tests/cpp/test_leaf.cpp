@@ -3535,13 +3535,8 @@ void run_thermal_damage();
 void run_residual();
 namespace residual { void test_smoothness_sweep(); }
 
-int main(int argc, char **argv) {
-  // `test_leaf smoothness` runs the acceptance sweep alone (make smoothness).
-  if (argc > 1 && std::string(argv[1]) == "smoothness") {
-    residual::test_smoothness_sweep();
-    printf("\n%d checks, %d failures\n", checks, failures);
-    return failures == 0 ? 0 : 1;
-  }
+// The tests of this file, one shard unit.
+void run_core() {
   test_defaults_are_unset();
   test_curve_definitions_are_the_leaf();
   test_arrhenius();
@@ -3612,13 +3607,34 @@ int main(int argc, char **argv) {
   test_single_layer_optimisers_reach_a_bound();
   test_collar_profit_is_its_own_curve();
   test_collar_shorthand_solves_the_seated_curve();
+}
 
-  run_vulnerability();
-  run_energy_balance();
-  run_curves();
-  run_surface();
-  run_thermal_damage();
-  run_residual();
+// `test_leaf smoothness` runs the acceptance sweep alone (make smoothness), and
+// `test_leaf --shard i/n` runs shard i of n (make parallel); see in_this_shard().
+int main(int argc, char **argv) {
+  if (argc > 1 && std::string(argv[1]) == "smoothness") {
+    residual::test_smoothness_sweep();
+    printf("\n%d checks, %d failures\n", checks, failures);
+    return failures == 0 ? 0 : 1;
+  }
+  if (argc > 1 && std::string(argv[1]) == "--shard") {
+    char extra = 0;
+    if (argc < 3 ||
+        std::sscanf(argv[2], "%d/%d%c", &shard_index, &shard_count, &extra) != 2 ||
+        shard_count < 1 || shard_index < 0 || shard_index >= shard_count) {
+      printf("--shard takes i/n with 0 <= i < n, not %s\n", argc < 3 ? "nothing" : argv[2]);
+      return 2;
+    }
+    printf("shard %d of %d\n", shard_index, shard_count);
+  }
+
+  if (in_this_shard()) run_core();
+  if (in_this_shard()) run_vulnerability();
+  if (in_this_shard()) run_energy_balance();
+  if (in_this_shard()) run_curves();
+  run_surface();  // gates its own units: the referee's calls are most of the suite
+  if (in_this_shard()) run_thermal_damage();
+  if (in_this_shard()) run_residual();
 
   printf("\n%d checks, %d failures\n", checks, failures);
   return failures == 0 ? 0 : 1;
