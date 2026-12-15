@@ -81,7 +81,7 @@ differs: \code{\link[=leaf_gradient]{leaf_gradient()}} is this function with one
 Through \code{\link[=leaf_gradient]{leaf_gradient()}}, almost all of a gradient's cost per observation is
 dispatch and the R interpreter; the model work — a solve and one pass — is a
 small part of it. Composed here in C++, the same gradient costs over an order
-of magnitude less per observation. The README's "Performance from R" has the
+of magnitude less per observation. \code{vignette("phylloptim")}'s "Performance from R" has the
 measured ratios.
 
 ⚠️ \strong{That is a per-observation figure and it needs a batch to be realised.}

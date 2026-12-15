@@ -20,7 +20,7 @@
 ##' five-element named list. Converting 1,327 of them per likelihood evaluation
 ##' would cost ~80 ms and swamp the ~13 ms of gradient it was carrying. The same
 ##' argument applies to the `Leaf`: constructing one is the largest single cost in
-##' the R layer (the README's "Performance from R" has the measured ratio), so a fit
+##' the R layer (`vignette("phylloptim")`'s "Performance from R" has the measured ratio), so a fit
 ##' builds it once here rather than once per gradient.
 ##'
 ##' ⚠️ **The result holds a C++ pointer, so it does not survive `saveRDS()` or a
@@ -187,7 +187,7 @@ print.leaf_batch <- function(x, ...) {
 ##' Through [leaf_gradient()], almost all of a gradient's cost per observation is
 ##' dispatch and the R interpreter; the model work — a solve and one pass — is a
 ##' small part of it. Composed here in C++, the same gradient costs over an order
-##' of magnitude less per observation. The README's "Performance from R" has the
+##' of magnitude less per observation. `vignette("phylloptim")`'s "Performance from R" has the
 ##' measured ratios.
 ##'
 ##' ⚠️ **That is a per-observation figure and it needs a batch to be realised.**

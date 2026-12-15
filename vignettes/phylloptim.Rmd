@@ -49,6 +49,7 @@ conductance.
 | *Two supply paths, two routes* | the root network `plant` uses, and the collar route |
 | *Trait gradients* | exact derivatives, and when they are worth using |
 | *A faster method* | the closed form: what it costs in accuracy, and when it refuses |
+| *Performance from R* | what each call costs, measured, and what to do about it |
 
 `vignette("the-models")` is the reference for what is being solved.
 `vignette("fitting")` works through a calibration.
@@ -145,7 +146,8 @@ The C++ constructor takes fifteen positional arguments, four of which are
 tolerances sitting among the physiology. There are also four traits it does not
 take at all, which have to be assigned afterwards. `leaf_traits()` and
 `leaf_control()` split the first fifteen and supply the missing four, so a
-calibration loop varying traits never has to know either fact.
+calibration loop varying traits never has to know either fact. The raw
+constructor is exported as `Leaf()`, but `leaf_model()` is the one to use.
 
 ```{r}
 vulnerable <- leaf_traits(stem_P50 = 2.2, root_P50 = 2.2)
@@ -276,6 +278,18 @@ leaf_solve(psi_soil = list(c(1.0, 1.5, 2.0), c(3.0, 3.5, 4.0)), PPFD = 900,
 `psi_soil` in the result is the wettest layer, with `layers` alongside, so the
 column stays numeric and the frame stays rectangular.
 
+The leaf takes the per-layer root resistances, so a caller with measured or fitted ones states them directly rather than going through a root carbon profile:
+
+```{r}
+l <- leaf_model(supply = leaf_supply_multilayer())
+set_drivers(l, psi_soil = 1.5, PPFD = 900,
+            root_network = RootNetwork(r_R_H_min = 25.5, r_R_V_sum = 1410))
+l$optimise()
+l$assim_colimited_
+```
+
+Without one, the multi-layer path's default `root_network` is a nominal 20 kg C m^-2^ of leaf put through `root_network_from_carbon()`. It is a stand-in rather than a recommendation, and it is written out in the body of `set_drivers()` so that it can be seen and replaced.
+
 ## The stateful interface
 
 `leaf_solve()` is a wrapper over an R6 object you can drive yourself. This is what
@@ -287,8 +301,7 @@ measures at about half of `leaf_solve()`'s cost per row. Both are dominated by
 the same thing, which is that a call across the R boundary costs about half as
 much as the whole C++ solve. If you need an inner loop faster than that, what has
 to go is the number of R calls per row rather than which R function makes them.
-The measured figures are in the README's
-[Performance from R](https://github.com/traitecoevo/phylloptim#performance-from-r).
+The measured figures are in *Performance from R* below.
 
 ```{r}
 l <- leaf_model()
@@ -698,6 +711,32 @@ So this is usable for a large batch of independent operating points, and it is
 **not** usable underneath a derivative. `leaf_gradient()` reflects that: seating a
 model resets the method to `"exact"`, so a gradient always differentiates the
 exact solve whatever was seated before.
+
+## Performance from R
+
+This section is the one place the package quotes what things cost from R; the help pages, the other vignettes and the developer guide link here. The figures are **ratios to a trivial `.Call`** (reading one field of a `Leaf`) measured in the same process, because a ratio travels between machines and runs where a microsecond figure does not. They come from `tools/bench_user_cost.R`, the gradient rows at 0.36.0, after the gradient moved onto the derivative surface, and the rest at 0.29.0. `tools/bench_history.sh` runs it per commit into `tools/cost-baseline.tsv`; re-run it rather than editing a number here.
+
+| one call, from R | × a trivial `.Call` |
+|---|---:|
+| `$find_root_collar_psi()`: one crossing around the whole C++ solve | **2.9** |
+| driving one leaf by hand: `set_drivers()`, solve, read three fields | 12 |
+| one row of a vectorised `leaf_solve()` | 22 |
+| constructing a `Leaf` with `leaf_model()` | **~260** |
+| `leaf_gradient()`, any number of parameters, fresh leaf | 340 |
+| `leaf_gradient()`, any number of parameters, reusing a leaf (`x =`) | 77 |
+| `leaf_gradient_batch()`, per observation, four parameters | **6.6** |
+| the same gradient as an R loop over `leaf_gradient()`, reusing a leaf | 84 |
+
+Four things follow.
+
+- **The model is not where the time goes.** A crossing of the R boundary costs about half as much as a whole C++ solve, and a solved row needs a handful of them, so nearly all of a row's cost is R call overhead and R-side assembly.
+- **Driving one object by hand is the cheaper route per row**: with `operating_point()` it measured about half of `leaf_solve()`'s cost per row over 32 rows. `leaf_solve()` is the convenient route, and the stateful interface is the one to reach for in an inner loop.
+- **The lever is making fewer R calls per row.** If a fit's inner loop must be faster than this, the thing to remove is the boundary, which means C++, or `leaf_gradient_batch()`, which crosses it once per call and costs about a thirteenth of the R loop per observation.
+- **Construct once and reuse.** Constructing a `Leaf` costs about as much as a hundred solves from R, and most of that is R-side object construction over the active bindings rather than the vulnerability tables. Re-traiting and re-driving an existing leaf costs about four solves, which is why `leaf_solve(reuse = TRUE)` is the default, why `set_traits()` exists, and why construction is about four-fifths of a `leaf_gradient()` on a fresh leaf.
+
+One C++ cost is worth knowing because it surprises people: **`set_traits()` is almost free unless it moves `stem_c` or `root_c` to a value the leaf has not seen recently, and then costs about 17 C++ solves**, because each curve's vulnerability table depends on its `c` alone and a new `c` needs a new table. Most of that is the incomplete gamma function seeding the knots, not the table machinery. A leaf keeps the last eight tables it built, and a P50 moves nothing in a table. A gradient builds none, because it perturbs nothing.
+
+The solver's own costs, model by model, are the table in `vignette("the-models")`, and the C++ side's are in `vignette("cpp-interface")`.
 
 ## What the model assumes
 

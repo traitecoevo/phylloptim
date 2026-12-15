@@ -155,7 +155,7 @@ jobs:
             BH_INC="${{ steps.boost.outputs.inc }}"
 
       # The same headers through CMake, which is the route a C++ or Python
-      # consumer takes (README: "Use from C++", "Use from Python"). Cheap, and it
+      # consumer takes (vignette cpp-interface, "Building" and "From Python"). Cheap, and it
       # covers three things the Makefile cannot: that the install rules ship the
       # right headers and exclude the Rcpp-dependent ones, that find_package
       # produces a usable target, and that the whole thing works on a runner

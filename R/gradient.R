@@ -5,7 +5,7 @@
 # inst/include/phylloptim/gradient.hpp's, through `.gradient_run()`.
 #
 # What a gradient costs is ?leaf_gradient's "What it costs"; the measured
-# per-call costs are README's "Performance from R".
+# per-call costs are vignette("phylloptim")'s "Performance from R".
 
 ##' Replace the traits on an existing leaf
 ##'
@@ -261,7 +261,7 @@ set_traits <- function(x, traits) {
 ##' `2 P_fit` solves per observation, for the `P_fit` parameters an optimiser
 ##' moves. So the exact gradient wins once a fit moves more than a couple of
 ##' parameters, and by more the more it moves; `vignette("fitting")` and the
-##' README's "Performance from R" give the measured figures.
+##' "Performance from R" in `vignette("phylloptim")` give the measured figures.
 ##'
 ##' `pars` selects rows, not work: asking for one parameter costs the same as
 ##' asking for all of them.
@@ -278,7 +278,7 @@ set_traits <- function(x, traits) {
 ##' Constructing a `Leaf` is the largest single cost on this surface, and this
 ##' function does it once per call: it is **most of a gradient** on a fresh
 ##' leaf, paid once per observation by a fit that differentiates per
-##' observation. The measured ratios are in the README's "Performance from R", the
+##' observation. The measured ratios are in `vignette("phylloptim")`'s "Performance from R", the
 ##' one place the package quotes them. Pass `x` to reuse one:
 ##'
 ##' ```r

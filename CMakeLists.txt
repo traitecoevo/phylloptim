@@ -21,7 +21,7 @@
 # link against. `src/` is the R binding layer and is deliberately not built here;
 # it is the one part of this repository that does need R.
 #
-# See README.md, "Using phylloptim without R", for the Python route, which is this
+# See vignettes/cpp-interface.Rmd, "From Python", for the Python route, which is this
 # target plus pybind11.
 
 cmake_minimum_required(VERSION 3.16)

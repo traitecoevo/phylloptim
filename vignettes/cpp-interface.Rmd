@@ -18,7 +18,9 @@ with no R installed at all. That is a guarantee rather than an accident, and
 runners with no R on them.
 
 This vignette contains no runnable R. It documents the other half of the package,
-which R users never see and `plant` uses exclusively.
+which R users never see and `plant` uses exclusively: building against the
+headers, a solve, trait gradients, and using the model from Python or from
+another R package.
 
 ## The two umbrella headers, and why the extension matters
 
@@ -41,9 +43,26 @@ handed a header they cannot compile.
 
 ## Building
 
-Two dependencies, both header-only: Boost (root finders and the incomplete
-gamma function) and `odelia` (the supplied-derivative nodes and vendored XAD). `odelia` is distributed as an R package
-but the headers used here are plain C++, so a git checkout is enough.
+Two dependencies, both header-only:
+
+| | what the model uses it for |
+|---|---|
+| `odelia` | the cubic Hermite interpolator for the pre-integrated vulnerability curves, the supplied-derivative nodes the leaf's rows are handed over through, and the vendored XAD automatic-differentiation library |
+| Boost (`BH` from R) | the TOMS748 root finder, and the incomplete gamma function in the closed-form vulnerability integral |
+
+Rcpp and R6 are needed by the R layer only; they are not in the model's include graph, and a C++ or Python consumer never sees them. `odelia` is distributed as an R package but the headers used here are plain C++, so a git checkout is enough. The oldest `odelia` that works is the floor in `DESCRIPTION`'s `LinkingTo`, because the leaf's supplied-derivative rows are built on odelia's `implicit_node.hpp`, `tangent.hpp` and `with_slope.hpp` under the names that release gave them. An odelia older than 0.2.0 fails deep in the build with `RcppCommon.h: No such file or directory`, which does not point at the cause.
+
+Compile with C++20 and three include paths, this package's, `odelia`'s and Boost's:
+
+```sh
+c++ -std=c++20 -O2 \
+  -I /path/to/phylloptim/inst/include \
+  -isystem /path/to/odelia/inst/include \
+  -isystem /path/to/boost \
+  my_program.cpp -o my_program
+```
+
+Or use the CMake package, which handles the three paths:
 
 ```sh
 git clone https://github.com/traitecoevo/odelia
@@ -103,6 +122,18 @@ int main() {
   return 0;
 }
 ```
+
+The solved operating point is on the object:
+
+| member | what it is |
+|---|---|
+| `opt_psi_leaf_` | leaf water potential at the optimum, MPa |
+| `opt_root_psi_` | root-collar potential, MPa |
+| `assim_colimited_` | A, µmol m^-2^ s^-1^ |
+| `transpiration_` | E, kg H~2~O m^-2^ s^-1^ |
+| `stom_cond_CO2_` | gc, mol CO~2~ m^-2^ s^-1^ |
+| `profit_` | the objective at the optimum |
+| `soil_consumption_` | water uptake from each soil layer |
 
 Every water potential is a **positive magnitude in MPa**, and that is asserted
 rather than documented: a negative `psi_soil` is an error, not a sign convention
@@ -232,9 +263,80 @@ than once per observation.
 **Constructing a `Leaf` from R is the largest single cost in the R layer**, and
 most of it is R-side object construction rather than the vulnerability tables.
 From C++ that cost is the tables alone. Reuse the object either way. The measured
-figures for all of these are in the README's
-[Performance from R](https://github.com/traitecoevo/phylloptim#performance-from-r),
+figures for all of these are in `vignette("phylloptim")`, *Performance from R*,
 the one place they are kept current.
+
+## From Python
+
+The same headers, through [pybind11](https://pybind11.readthedocs.io/), with no R
+anywhere in the picture. A minimal extension module:
+
+```cpp
+// pyleaf.cpp
+#include <phylloptim.hpp>
+#include <pybind11/pybind11.h>
+#include <pybind11/stl.h>
+namespace py = pybind11;
+
+PYBIND11_MODULE(pyleaf, m) {
+  py::class_<phylloptim::RootNetwork>(m, "RootNetwork")
+      .def(py::init<>())
+      .def_readwrite("r_R_H_min", &phylloptim::RootNetwork::r_R_H_min)
+      .def_readwrite("r_R_V_sum", &phylloptim::RootNetwork::r_R_V_sum);
+  m.def("root_network_from_carbon",
+        py::overload_cast<const std::vector<double>&, const std::vector<double>&,
+                          double, double>(
+            &phylloptim::root_network_from_carbon));
+  py::class_<phylloptim::Leaf>(m, "Leaf")
+      .def(py::init<>())
+      .def("set_supply_multilayer", &phylloptim::Leaf::set_supply_multilayer)
+      .def("set_physiology", &phylloptim::Leaf::set_physiology)
+      .def("find_root_collar_psi", &phylloptim::Leaf::find_root_collar_psi)
+      .def_readonly("profit", &phylloptim::Leaf::profit_)
+      .def_readonly("opt_psi_leaf", &phylloptim::Leaf::opt_psi_leaf_)
+      .def_property_readonly("g1_eff", &phylloptim::Leaf::g1_eff);
+}
+```
+
+```cmake
+find_package(phylloptim REQUIRED)
+find_package(pybind11 REQUIRED)
+pybind11_add_module(pyleaf pyleaf.cpp)
+target_link_libraries(pyleaf PRIVATE phylloptim::phylloptim)
+```
+
+```python
+>>> import pyleaf
+>>> l = pyleaf.Leaf()
+>>> l.set_supply_multilayer()
+>>> roots = pyleaf.root_network_from_carbon([20.0], [1.0], 340.0, 9400.0)
+>>> l.set_physiology(roots, 900, [2.0], [1.0], 3.14e-5, 2.0, 40.0, 25.0, 21.0, 101.3)
+>>> l.find_root_collar_psi()
+>>> l.profit
+```
+
+`l.profit` is then the golden file's `profit` at this operating point, the
+`psi_soil = 2`, `PPFD = 900`, `atm_vpd = 2`, one-layer row of
+`tests/cpp/golden/operating_points.tsv`. The model's input validation throws
+`std::runtime_error`, which pybind11 turns into a `RuntimeError` with no extra
+work. `std::vector<double>` needs `pybind11/stl.h`, as above; swap it for
+`pybind11/numpy.h` if the soil profile should arrive as an array without a copy.
+
+## From another R package
+
+Name phylloptim in `LinkingTo` to compile against the headers, the way `BH` is used:
+
+```
+LinkingTo: BH, odelia (>= x.y.z), phylloptim (>= x.y.z)
+```
+
+`LinkingTo` is not transitive in R, so name `BH` and `odelia` yourself even though
+it is phylloptim that includes them, with the odelia floor from phylloptim's own
+`DESCRIPTION`. A `LinkingTo` consumer includes `<phylloptim.hpp>`, which is free
+of R; `<phylloptim.h>` is the R binding layer's own umbrella and is not for you.
+`R CMD check` here compiles the C++ suite against the installed headers, as such a
+consumer does, so a header that stops compiling that way fails this package's
+check first. `plant` is such a consumer.
 
 ## The golden file is the contract
 
