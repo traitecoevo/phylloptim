@@ -5,12 +5,12 @@ phylloptim models a leaf's gas exchange with the plant's water supply made expli
 ## Who it is for
 
 - **Ecophysiologists comparing stomatal optimality models.** Nine of them (TF24, ProfitMax, Cowan-Farquhar, Joshi-Stocker, CMax, SOX, JW26, least-cost and TF24_floor) are solved by one optimiser at identical drivers, with Medlyn's empirical model alongside.
-- **Anyone fitting leaf or hydraulic traits to data**, who needs exact gradients of the solved operating point rather than finite differences of a nested root-find.
+- **Anyone fitting leaf or hydraulic traits to data with gradients**: Hamiltonian MCMC, multilevel models that pool across individuals or species, and optimisations over many parameters, all of which need exact gradients of the solved operating point rather than finite differences of a nested root-find.
 - **Modellers who need a leaf inside a larger model.** [plant](https://github.com/traitecoevo/plant) runs it inside every TF24 plant, and because the headers need no R, a C++ program or a Python extension can use them too.
 
 ## Why this and not another leaf package
 
-`plantecophys`, `tealeaves` and `bigleaf` are stronger on empirical stomatal models, leaf energy balance and fitting to measured data. phylloptim is the one to use when the hydraulic path matters: among them it alone has an explicit root and stem architecture with an optimality solve, runs several optimality models side by side under one solver, and is built to be called millions of times from inside another model. [COMPARISON.md](COMPARISON.md) compares them feature by feature.
+`plantecophys`, `tealeaves` and `bigleaf` are stronger on empirical stomatal models and leaf energy balance, and `plantecophys` ships ready-made fits such as A-Ci curves. phylloptim is the one to use when the hydraulic path matters or a fit needs gradients. Among them it alone has an explicit root and stem architecture with an optimality solve, and runs several optimality models side by side under one solver. It also returns exact gradients of every solved output at a few microseconds a solve, where the others difference or grid-search, so Hamiltonian MCMC, multilevel models and fast fits over many parameters become practical. And it is built to be called millions of times from inside another model. [COMPARISON.md](COMPARISON.md) compares them feature by feature.
 
 ## Install
 
