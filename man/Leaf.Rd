@@ -61,9 +61,9 @@ condition -- and it does NOT reach the leaf route at all.}
 Stomatal behaviour emerges from a gain-risk profit maximisation over the
 root-collar water potential rather than from an empirical conductance
 model, coupled to Farquhar-von Caemmerer-Berry photosynthesis and an
-explicit soil-root-stem-leaf water transport path. See the package README
-for the model and for how it differs from \code{plantecophys}, \code{tealeaves} and
-\code{bigleaf}.
+explicit soil-root-stem-leaf water transport path. See
+\code{vignette("the-models")} for the model, and the package's COMPARISON.md
+for how it differs from \code{plantecophys}, \code{tealeaves} and \code{bigleaf}.
 }
 \details{
 Set the drivers with \verb{$set_physiology()}, solve with \verb{$optimise()}, then

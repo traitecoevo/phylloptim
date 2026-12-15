@@ -368,7 +368,7 @@ worth, whatever \code{pars} asks for. Differencing the objective instead costs
 \verb{2 P_fit} solves per observation, for the \code{P_fit} parameters an optimiser
 moves. So the exact gradient wins once a fit moves more than a couple of
 parameters, and by more the more it moves; \code{vignette("fitting")} and the
-README's "Performance from R" give the measured figures.
+"Performance from R" in \code{vignette("phylloptim")} give the measured figures.
 
 \code{pars} selects rows, not work: asking for one parameter costs the same as
 asking for all of them.
@@ -389,7 +389,7 @@ the intercellular-CO2 root-find.
 Constructing a \code{Leaf} is the largest single cost on this surface, and this
 function does it once per call: it is \strong{most of a gradient} on a fresh
 leaf, paid once per observation by a fit that differentiates per
-observation. The measured ratios are in the README's "Performance from R", the
+observation. The measured ratios are in \code{vignette("phylloptim")}'s "Performance from R", the
 one place the package quotes them. Pass \code{x} to reuse one:
 
 \if{html}{\out{<div class="sourceCode r">}}\preformatted{l <- leaf_model(traits, control, supply)

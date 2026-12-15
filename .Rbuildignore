@@ -76,7 +76,7 @@
 ^tests/validate$
 
 # The CMake build, which exists so that "the model does not need R" is runnable
-# rather than merely claimed (see README, "Use from C++"). It is for consumers
+# rather than merely claimed (see the cpp-interface vignette). It is for consumers
 # who are not installing this as an R package, so it has no business in the
 # tarball -- and R CMD check would flag the top-level CMakeLists.txt as a
 # non-standard file if it were there.

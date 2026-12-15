@@ -1,0 +1,24 @@
+citHeader("To cite phylloptim in publications, cite the package, and for the TF24 model the paper that introduced it:")
+
+bibentry(
+  bibtype = "Manual",
+  title = "phylloptim: Leaf Gas Exchange with Explicit Plant Hydraulics",
+  author = c(person("Isaac R.", "Towers"), person("Daniel S.", "Falster")),
+  year = "2026",
+  note = sprintf("R package version %s", meta$Version),
+  url = "https://github.com/traitecoevo/phylloptim"
+)
+
+bibentry(
+  bibtype = "Article",
+  title = "Optimising height-growth predicts trait responses to water availability and other environmental drivers",
+  author = c(person("Isaac R.", "Towers"), person("Andrew", "O'Reilly-Nugent"),
+             person("Manon E. B.", "Sabot"), person("Peter A.", "Vesk"),
+             person("Daniel S.", "Falster")),
+  journal = "Plant, Cell & Environment",
+  year = "2024",
+  volume = "47",
+  number = "12",
+  pages = "4849--4869",
+  doi = "10.1111/pce.15042"
+)

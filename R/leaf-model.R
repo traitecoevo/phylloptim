@@ -677,7 +677,7 @@ set_drivers <- function(x,
 ##' constructed with.
 ##'
 ##' Cheap enough to use in a loop: one call into C++ for every output, and no
-##' `data.frame()` per row (the README's "Performance from R" has the figure).
+##' `data.frame()` per row (`vignette("phylloptim")`'s "Performance from R" has the figure).
 ##'
 ##' @section What the cost columns mean:
 ##'

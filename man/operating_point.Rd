@@ -19,7 +19,7 @@ constructed with.
 }
 \details{
 Cheap enough to use in a loop: one call into C++ for every output, and no
-\code{data.frame()} per row (the README's "Performance from R" has the figure).
+\code{data.frame()} per row (\code{vignette("phylloptim")}'s "Performance from R" has the figure).
 }
 \section{What the cost columns mean}{
 

@@ -16,8 +16,8 @@
 //     evaluation, carrying a parameter matrix in and three arrays out.
 //
 // The `Leaf` is the caller's, passed per call. That costs one pointer unwrap and
-// means construction, the largest single cost in the R layer (README,
-// "Performance from R"), is paid once for the whole fit rather than per gradient.
+// means construction, the largest single cost in the R layer (vignette
+// "phylloptim", "Performance from R"), is paid once for the whole fit, not per gradient.
 #include <phylloptim.h>
 
 #include <string>

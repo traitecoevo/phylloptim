@@ -34,7 +34,7 @@ source read at 1.0.6.1). All three are **pure R with no compiled code**.
 | Swappable *hydraulic optimality* schemes | **nine, through one solver at identical drivers** (`vignette("the-models")`) | no (none are hydraulic) | no | no |
 | Exact derivatives | **trait gradients through the implicit function theorem; exact rows for plant's TF24 runs (XAD)** | no | no | no |
 | Language | C++ header-only | R | R | R |
-| Cost per solve | a few µs (README, "Performance from R") | not measured; `mapply` over scalars | one `uniroot` per leaf | vectorised over time series |
+| Cost per solve | a few µs (`vignette("phylloptim")`, "Performance from R") | not measured; `mapply` over scalars | one `uniroot` per leaf | vectorised over time series |
 | Licence | AGPL-3+ | GPL | MIT | GPL-2+ |
 
 ---

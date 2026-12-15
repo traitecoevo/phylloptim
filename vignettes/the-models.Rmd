@@ -860,6 +860,15 @@ Every model simplifies. The assumptions that matter most when interpreting outpu
 
 : Terms used throughout this page.
 
+## The equations as data
+
+The equations on this page, the parameters each reads and the C++ symbol that evaluates it are one record, `inst/model-registry.yml`, and documents are generated from it rather than written beside it. It stores no line number and no default: `registry_values()` reads each value off a live leaf, and `registry_resolve()` reads each symbol's file, line and page from the Doxygen render of the C++ API. CI checks that every symbol it names exists and that every bound field of the leaf is in it.
+
+```{r}
+reg <- phylloptim::model_registry()
+subset(reg$equations, section == "respiration", c(id, title, code))
+```
+
 ## Where to go next
 
 - **I want to run the model.** `vignette("phylloptim")` is the tour, and `leaf_solve()` is the one-call entry point.

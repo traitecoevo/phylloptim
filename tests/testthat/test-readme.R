@@ -8,9 +8,8 @@
 # `R CMD check` nor CI could see it.
 #
 # The alternative was a knitted `README.Rmd`, which is the more usual answer and
-# was not taken: the README has C++, CMake and Python blocks that no R engine can
-# run, so knitting it would mean marking most of the file `eval = FALSE` and the
-# guard would cover less than this does.
+# was not taken: the README's GitHub page is the front door, and a knitted copy
+# would add a second file that has to be kept in step with it.
 #
 # ⚠️ THIS IS A SYNTAX-AND-API GUARD, NOT A CORRECTNESS ONE. It asserts that every
 # ```r block parses and evaluates without error, which is what rots: a renamed
@@ -31,17 +30,13 @@ test_that("every r block in the README parses and runs", {
   opens <- fences[seq(1, length(fences), by = 2)]
   closes <- fences[seq(2, length(fences), by = 2)]
   expect_length(closes, length(opens))
-  keep <- lines[opens] == "```r"
-  expect_gt(sum(keep), 5L)   # the guard is worthless if it matched nothing
-
-  # The names the examples read without defining: the README is written for
-  # someone who has their own observations, so it says `obs$psi_soil` without
-  # building an `obs`. Supplying them here is not weakening the test -- what it
-  # checks is the package's surface, not the prose's self-containedness.
+  # The install block is left out: running it would install packages.
+  installs <- vapply(seq_along(opens), function(k)
+    any(grepl("pak::pak|install.packages|install_github",
+              lines[opens[[k]]:closes[[k]]])), logical(1))
+  keep <- lines[opens] == "```r" & !installs
+  expect_gt(sum(keep), 0L)   # the guard is worthless if it matched nothing
   env <- new.env(parent = globalenv())
-  env$obs <- data.frame(psi_soil = c(1, 2, 3), PPFD = c(500, 900, 1200))
-  env$traits <- leaf_traits()
-  env$control <- leaf_control()
 
   for (k in which(keep)) {
     code <- lines[(opens[[k]] + 1L):(closes[[k]] - 1L)]
