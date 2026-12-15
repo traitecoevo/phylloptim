@@ -50,7 +50,7 @@ Two dependencies, both header-only:
 | `odelia` | the cubic Hermite interpolator for the pre-integrated vulnerability curves, the supplied-derivative nodes the leaf's rows are handed over through, and the vendored XAD automatic-differentiation library |
 | Boost (`BH` from R) | the TOMS748 root finder, and the incomplete gamma function in the closed-form vulnerability integral |
 
-Rcpp and R6 are needed by the R layer only; they are not in the model's include graph, and a C++ or Python consumer never sees them. `odelia` is distributed as an R package but the headers used here are plain C++, so a git checkout is enough. The oldest `odelia` that works is the floor in `DESCRIPTION`'s `LinkingTo`, because the leaf's supplied-derivative rows are built on odelia's `implicit_node.hpp`, `tangent.hpp` and `with_slope.hpp` under the names that release gave them. An odelia older than 0.2.0 fails deep in the build with `RcppCommon.h: No such file or directory`, which does not point at the cause.
+Rcpp and R6 are needed by the R layer only; they are not in the model's include graph, and a C++ or Python consumer never sees them. `odelia` is distributed as an R package but the headers used here are plain C++, so a git checkout is enough. The oldest `odelia` this package builds against is the floor in `DESCRIPTION`'s `LinkingTo`. The leaf's supplied-derivative rows are built on odelia's `implicit_node.hpp`, `tangent.hpp` and `with_slope.hpp`, under the names they took in odelia 0.10.0, so no release before that can work. An odelia older than 0.2.0 fails deep in the build with `RcppCommon.h: No such file or directory`, which does not point at the cause.
 
 Compile with C++20 and three include paths, this package's, `odelia`'s and Boost's:
 

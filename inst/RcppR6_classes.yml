@@ -71,9 +71,9 @@ Leaf:
       Stomatal behaviour emerges from a gain-risk profit maximisation over the
       root-collar water potential rather than from an empirical conductance
       model, coupled to Farquhar-von Caemmerer-Berry photosynthesis and an
-      explicit soil-root-stem-leaf water transport path. See the package README
-      for the model and for how it differs from `plantecophys`, `tealeaves` and
-      `bigleaf`.
+      explicit soil-root-stem-leaf water transport path. See
+      `vignette("the-models")` for the model, and the package's COMPARISON.md
+      for how it differs from `plantecophys`, `tealeaves` and `bigleaf`.
 
       Set the drivers with `$set_physiology()`, solve with `$optimise()`, then
       read the operating point off the object: `$opt_psi_leaf_`, `$profit_`,

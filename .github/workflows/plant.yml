@@ -95,10 +95,11 @@ jobs:
                  paste(files[!same %in% TRUE], collapse = ", "))
           cat(length(files), "headers match the checkout\n")
 
-      # Every test file of plant's leaf binding, its TF24 family and the
-      # model registry; about 2.5 minutes serially, against about 40 for
-      # plant's whole suite. Stand gradients and the default baseline (recorded
-      # on macOS only) are left to plant's own CI.
+      # Every test file of plant's leaf binding, its TF24 family (the TF24
+      # gradient files among them) and the model registry; about 2.5 minutes
+      # serially, against about 40 for plant's whole suite. tf24f-stand-gradient
+      # (slow, and TF24f is experimental) and the default baseline (recorded on
+      # macOS only) are left to plant's own CI.
       - name: Run plant's leaf and TF24 tests
         working-directory: plant/tests
         run: |
