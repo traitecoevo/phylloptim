@@ -121,8 +121,8 @@ includes <- c("-I", shQuote(deps[["phylloptim"]]),
 #
 # The sources compile side by side, and test_leaf runs as one shard per process
 # beside the other programs (see in_this_shard() in cpp/leaf_harness.hpp).
-# --as-cran sets _R_CHECK_LIMIT_CORES_, which holds the parallel package to two
-# children; CI's workflow lifts it to use every core. Windows cannot fork.
+# --as-cran sets _R_CHECK_LIMIT_CORES_, which asks a check to use two cores at
+# most; CI's workflow lifts it to use every core. Windows runs one at a time.
 limit <- tolower(Sys.getenv("_R_CHECK_LIMIT_CORES_"))
 cores <- if (.Platform$OS.type == "windows") {
   1L
@@ -133,19 +133,37 @@ cores <- if (.Platform$OS.type == "windows") {
 }
 message("  cores   ", cores)
 
-# Each command is a character vector, run through the shell by system2; returns
-# each one's output and exit status. A child that died returns no list, and is
-# reported as a failure with whatever mclapply returned in its place.
+# Each command is a character vector, joined into one shell command as system2
+# joins it; returns each one's output and exit status. Several run at once through
+# `xargs -P`, each from a script that writes its log and status to a file: R's
+# system2() inside a forked mclapply child failed intermittently on macOS with
+# "error in running command".
+run_one <- function(cmd) {
+  out <- suppressWarnings(system2(cmd[[1]], cmd[-1], stdout = TRUE, stderr = TRUE))
+  status <- attr(out, "status")
+  list(out = out, status = if (is.null(status)) 0L else status)
+}
 run_all <- function(cmds) {
-  res <- parallel::mclapply(cmds, function(cmd) {
-    out <- suppressWarnings(system2(cmd[[1]], cmd[-1], stdout = TRUE, stderr = TRUE))
-    status <- attr(out, "status")
-    list(out = out, status = if (is.null(status)) 0L else status)
-  }, mc.cores = cores, mc.preschedule = FALSE)
-  lapply(res, function(r) {
-    if (is.list(r) && !is.null(r$status)) r
-    else list(out = c("the process running this died:", format(r)), status = -1L)
-  })
+  if (cores == 1L) return(lapply(cmds, run_one))
+  dir <- tempfile("cpp-runs-")
+  dir.create(dir)
+  on.exit(unlink(dir, recursive = TRUE))
+  n <- seq_along(cmds)
+  logs <- file.path(dir, paste0(n, ".log"))
+  status <- file.path(dir, paste0(n, ".status"))
+  for (i in n) {
+    writeLines(c(paste("cd", shQuote(getwd())),
+                 paste(paste(cmds[[i]], collapse = " "), ">", shQuote(logs[i]), "2>&1"),
+                 paste("echo $? >", shQuote(status[i]))),
+               file.path(dir, paste0(i, ".sh")))
+  }
+  system2("sh", c("-c", shQuote(paste("cd", shQuote(dir), "&& printf '%s\\n'",
+                                      paste0(n, ".sh", collapse = " "),
+                                      "| xargs -n 1 -P", cores, "sh"))))
+  setNames(lapply(n, function(i) list(
+    out = if (file.exists(logs[i])) readLines(logs[i], warn = FALSE) else character(),
+    status = if (file.exists(status[i])) as.integer(readLines(status[i], warn = FALSE)[1])
+             else -1L)), names(cmds))
 }
 
 flags <- c(cxxstd, "-O2", "-ffp-contract=on", "-Wall", "-Wextra",
