@@ -119,7 +119,7 @@ includes <- c("-I", shQuote(deps[["phylloptim"]]),
 # and `make all` and cpp-tests.yml both run it from a checkout, where the tape is.
 # --- How many processes ------------------------------------------------------
 #
-# Every source compiles at once, and test_leaf runs as one shard per process
+# The sources compile side by side, and test_leaf runs as one shard per process
 # beside the other programs (see in_this_shard() in cpp/leaf_harness.hpp).
 # --as-cran sets _R_CHECK_LIMIT_CORES_, which holds the parallel package to two
 # children; CI's workflow lifts it to use every core. Windows cannot fork.
@@ -134,13 +134,18 @@ cores <- if (.Platform$OS.type == "windows") {
 message("  cores   ", cores)
 
 # Each command is a character vector, run through the shell by system2; returns
-# its output and exit status, all commands at once.
+# each one's output and exit status. A child that died returns no list, and is
+# reported as a failure with whatever mclapply returned in its place.
 run_all <- function(cmds) {
-  parallel::mclapply(cmds, function(cmd) {
+  res <- parallel::mclapply(cmds, function(cmd) {
     out <- suppressWarnings(system2(cmd[[1]], cmd[-1], stdout = TRUE, stderr = TRUE))
     status <- attr(out, "status")
     list(out = out, status = if (is.null(status)) 0L else status)
   }, mc.cores = cores, mc.preschedule = FALSE)
+  lapply(res, function(r) {
+    if (is.list(r) && !is.null(r$status)) r
+    else list(out = c("the process running this died:", format(r)), status = -1L)
+  })
 }
 
 flags <- c(cxxstd, "-O2", "-ffp-contract=on", "-Wall", "-Wextra",

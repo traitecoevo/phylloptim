@@ -3618,7 +3618,9 @@ int main(int argc, char **argv) {
     return failures == 0 ? 0 : 1;
   }
   if (argc > 1 && std::string(argv[1]) == "--shard") {
-    if (argc < 3 || std::sscanf(argv[2], "%d/%d", &shard_index, &shard_count) != 2 ||
+    char extra = 0;
+    if (argc < 3 ||
+        std::sscanf(argv[2], "%d/%d%c", &shard_index, &shard_count, &extra) != 2 ||
         shard_count < 1 || shard_index < 0 || shard_index >= shard_count) {
       printf("--shard takes i/n with 0 <= i < n, not %s\n", argc < 3 ? "nothing" : argv[2]);
       return 2;

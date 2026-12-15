@@ -162,8 +162,9 @@ jobs:
       # where R has never been installed.
       #
       # ctest leaves out test_leaf and test_golden, which "Build and run" has just
-      # run from the same sources and which are most of the suite's time; the rest
-      # run, so the programs CMake builds are seen to work.
+      # run from the same sources at -O2 and which are most of the suite's time
+      # (CMake's Release is -O3, at which the goldens are bit-identical on macOS);
+      # the rest run, so the programs CMake builds are seen to work.
       - name: Build, test and install through CMake (no R)
         env:
           CXX: ${{ matrix.cxx }}

@@ -125,7 +125,8 @@ JOBS ?= 4
 PARALLEL_RUNS = $(addprefix leaf.,$(shell i=0; while [ $$i -lt $(JOBS) ]; do echo $$i; i=$$((i+1)); done)) \
                 supplied_rows transpose golden primitives
 parallel: build
-	@mkdir -p parallel-logs; \
+	@case "$(JOBS)" in ''|*[!0-9]*|0) echo "JOBS must be a positive integer, not '$(JOBS)'"; exit 2 ;; esac; \
+	mkdir -p parallel-logs; rm -f parallel-logs/*.status; \
 	for r in $(PARALLEL_RUNS); do \
 	  case $$r in \
 	    leaf.*) cmd="./test_leaf --shard $${r#leaf.}/$(JOBS)" ;; \

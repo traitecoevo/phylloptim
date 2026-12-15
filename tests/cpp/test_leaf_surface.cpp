@@ -426,10 +426,17 @@ void test_tf24_floor_rows_at_a_price() {
 // surface that starts reading one fails here by name. Every other row is held
 // to the tolerance below, and every read parameter must be compared somewhere,
 // so a wrong row in any of them fails.
+// Every shard counts every call and the calls it ran, so that each holds the
+// share of the row floor its calls carry; the shares sum to the whole floor.
+int referee_calls = 0;
+int referee_calls_run = 0;
+
 template <phylloptim::Leaf::CostCurve K, bool EB = false, bool Single = false,
           bool LeafRoute = false, bool Damage = false>
 void referee_every_parameter_at_every_kind(int* compared_out) {
+  ++referee_calls;
   if (!in_this_shard()) return;
+  ++referee_calls_run;
   using T = odelia::ode::tangent_scalar<double>;
   using Kind = phylloptim::Leaf::OperatingPointKind;
   using CC = phylloptim::Leaf::CostCurve;
@@ -1061,8 +1068,7 @@ void test_supplied_rows_match_a_resolve_at_every_kind() {
   referee_every_curve_with_thermal_damage<false, false>(&compared);
   referee_every_curve_with_thermal_damage<true, false>(&compared);
   referee_every_curve_with_thermal_damage<false, true>(&compared);
-  // Each shard holds its share of the floor, so together they hold all of it.
-  const int row_floor = (3300 + shard_count - 1) / shard_count;
+  const int row_floor = (3300 * referee_calls_run + referee_calls - 1) / referee_calls;
   ok(compared >= row_floor,
      "the referee compared at least " + std::to_string(row_floor) + " rows");
 }
