@@ -58,14 +58,6 @@ jobs:
           use-public-rspm: true
           Ncpus: 4
 
-      # R's default flags on Linux are -g -O2. Debug information changes no
-      # generated code, and leaving it out of odelia, phylloptim and plant
-      # saves about a quarter of each heavy unit's compile.
-      - name: Compile without debug information
-        run: |
-          mkdir -p ~/.R
-          printf 'CXXFLAGS = -O2\nCXX17FLAGS = -O2\nCXX20FLAGS = -O2\n' > ~/.R/Makevars
-
       - name: Point plant at this phylloptim
         working-directory: plant
         shell: Rscript {0}
@@ -83,10 +75,13 @@ jobs:
           cat(readLines("DESCRIPTION"), sep = "\n")
 
       # plant's own dependencies, with odelia at plant's pin, and phylloptim
-      # from the checkout beside it.
+      # from the checkout beside it. The cache is this workflow's own: under
+      # the shared default, a run restored R-CMD-check's library, which holds
+      # a different odelia, and rebuilt odelia every time.
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
           working-directory: plant
+          cache-version: plant-job
           extra-packages: |
             local::../phylloptim
             any::testthat
