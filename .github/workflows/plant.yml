@@ -35,7 +35,6 @@ jobs:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
       MAKEFLAGS: -j4
       NOT_CRAN: true
-      TESTTHAT_CPUS: 4
 
     steps:
       # Side by side, so neither package's build sees the other's tree.
@@ -51,10 +50,21 @@ jobs:
 
       - uses: ./phylloptim/.github/actions/working-apt-mirror
 
+      # Ncpus sets testthat's worker count, and takes precedence over
+      # TESTTHAT_CPUS; setup-r's default of 1 runs plant's tests serially.
       - uses: r-lib/actions/setup-r@v2
         with:
           r-version: release
           use-public-rspm: true
+          Ncpus: 4
+
+      # R's default flags on Linux are -g -O2. Debug information changes no
+      # generated code, and leaving it out of odelia, phylloptim and plant
+      # saves about a quarter of each heavy unit's compile.
+      - name: Compile without debug information
+        run: |
+          mkdir -p ~/.R
+          printf 'CXXFLAGS = -O2\nCXX17FLAGS = -O2\nCXX20FLAGS = -O2\n' > ~/.R/Makevars
 
       - name: Point plant at this phylloptim
         working-directory: plant
