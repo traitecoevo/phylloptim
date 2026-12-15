@@ -74,7 +74,7 @@ DEP_INC  = $(ODELIA_INC) $(BH_INC)
 SYS_INC  = $(foreach d,$(filter-out /usr/include /usr/include/,$(strip $(DEP_INC))),-isystem $(d))
 INCLUDES = -I$(PHYLLOPTIM_INC) $(SYS_INC)
 
-.PHONY: all build clean golden psi-leaf-golden primitives-golden bench smoothness
+.PHONY: all build clean golden psi-leaf-golden primitives-golden bench smoothness parallel
 # The suite's own headers are prerequisites too: root_network.hpp holds the two
 # ex-`Leaf`-default constants the golden file's bit-exactness depends on, so a
 # stale rebuild after editing it would be a silently wrong baseline.
@@ -117,10 +117,44 @@ bench: bench_solve bench_gradient
 smoothness: test_leaf
 	./test_leaf smoothness
 
-# One program from several sources, a part per subsystem sharing leaf_harness.hpp.
+# The suite as concurrent processes, which is how CI runs it: build with
+# `make -j`, then `make parallel JOBS=<cores>`. test_leaf runs as JOBS shards (see
+# in_this_shard() in leaf_harness.hpp) beside the other four programs, and each
+# log, kept in parallel-logs/, prints whole once all have finished. No shard alone
+# compares the referee's floor of rows, so the floor is held to their sum here.
+JOBS ?= 4
+PARALLEL_RUNS = $(addprefix leaf.,$(shell i=0; while [ $$i -lt $(JOBS) ]; do echo $$i; i=$$((i+1)); done)) \
+                supplied_rows transpose golden primitives
+parallel: build
+	@mkdir -p parallel-logs; \
+	for r in $(PARALLEL_RUNS); do \
+	  case $$r in \
+	    leaf.*) cmd="./test_leaf --shard $${r#leaf.}/$(JOBS)" ;; \
+	    golden|primitives) cmd="./test_$$r $(GOLDEN_ARGS)" ;; \
+	    *) cmd="./test_$$r" ;; \
+	  esac; \
+	  ( echo "== $$cmd"; $$cmd; echo $$? > parallel-logs/$$r.status ) > parallel-logs/$$r.log 2>&1 & \
+	done; \
+	wait; status=0; \
+	for r in $(PARALLEL_RUNS); do \
+	  cat parallel-logs/$$r.log; \
+	  [ "$$(cat parallel-logs/$$r.status)" = 0 ] || { echo "FAILED: $$r"; status=1; }; \
+	done; \
+	cat $(patsubst %,parallel-logs/%.log,$(filter leaf.%,$(PARALLEL_RUNS))) | awk -v n=$(JOBS) \
+	  '/^referee rows compared in this shard:/ { s += $$7; f = $$9; k++ } \
+	   END { printf "\nreferee rows compared over %d shards: %d, floor %d\n", k, s, f; \
+	         exit !(k == n && s >= f) }' || { echo "FAILED: the referee's row floor"; status=1; }; \
+	exit $$status
+
+# One program from several sources, a part per subsystem sharing leaf_harness.hpp,
+# compiled an object per source so that `make -j` builds the parts at once.
 LEAF_SOURCES = test_leaf.cpp $(wildcard test_leaf_*.cpp)
-test_leaf: $(LEAF_SOURCES) $(HEADERS)
-	$(CXX) $(CXXSTD) $(OPT) $(FP) $(WARN) $(INCLUDES) $(LEAF_SOURCES) -o $@
+LEAF_OBJECTS = $(LEAF_SOURCES:.cpp=.o)
+test_leaf: $(LEAF_OBJECTS)
+	$(CXX) $(LEAF_OBJECTS) -o $@
+
+$(LEAF_OBJECTS): %.o: %.cpp $(HEADERS)
+	$(CXX) $(CXXSTD) $(OPT) $(FP) $(WARN) $(INCLUDES) -c $< -o $@
 
 # The one row this surface SUPPLIES rather than records, against a difference of
 # the function it claims to describe. A difference of anything downstream is
@@ -174,4 +208,5 @@ primitives-golden: test_primitives
 
 clean:
 	rm -f test_leaf test_supplied_rows test_transpose test_golden test_primitives \
-	      bench_solve bench_gradient probe_tape_regions
+	      bench_solve bench_gradient probe_tape_regions $(LEAF_OBJECTS) \
+	      parallel-logs/*.log parallel-logs/*.status

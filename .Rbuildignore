@@ -63,6 +63,8 @@
 ^tests/cpp/bench_gradient$
 ^tests/cpp/probe_tape_regions$
 ^tests/cpp/.*\.dSYM$
+^tests/cpp/.*\.o$
+^tests/cpp/parallel-logs$
 
 # The two probes are measurements rather than checks -- neither is in `all` --
 # and they read the suite's own root_network.hpp, which is why they sit beside

@@ -16,3 +16,6 @@ bench_solve
 bench_gradient
 probe_tape_regions
 *.dSYM/
+# The objects test_leaf links, one per source, and the logs of `make parallel`.
+*.o
+parallel-logs/

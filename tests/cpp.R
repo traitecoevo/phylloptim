@@ -41,6 +41,9 @@ if (!dir.exists(cpp_dir)) {
 # loudly rather than fail: a missing toolchain is not a broken header.
 
 bail <- function(...) {
+  # On CI the toolchain is there by construction, so a skip is a fault to report,
+  # not a machine to excuse.
+  if (nzchar(Sys.getenv("CI"))) stop(..., " The C++ suite was not run.")
   message("SKIP: ", ..., "\n  The C++ suite was not run.")
   quit(save = "no", status = 0)
 }
