@@ -459,7 +459,8 @@ public:
                  std::vector<T>& soil_consumption, T& E_up,
                  CollarConductance<T>* conductance = nullptr) const {
     const bool cache = std::is_same_v<T, double> &&
-                       (&at.psi_soil == reinterpret_cast<const std::vector<T>*>(&psi_soil_)) &&
+                       (static_cast<const void*>(&at.psi_soil) ==
+                        static_cast<const void*>(&psi_soil_)) &&
                        root_vuln_integral_soil_.size() ==
                            static_cast<size_t>(max_soil_layer);
     uptake_impl<T>(T_collar, at, cache, soil_consumption, E_up, conductance);

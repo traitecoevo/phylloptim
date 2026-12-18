@@ -111,3 +111,7 @@ The rules themselves are in CLAUDE.md. The cases behind them:
 - **The batch gradient:** `leaf_gradient_batch()`'s whole claim is that it crosses the boundary ONCE per call rather than 112 times per observation, and `test-cost.R` asserts one `gradient_batch_run` for any N and **zero** calls to any of the nine per-perturbation primitives the R route reaches through.
 - **The user's entry point:** #66 nearly doubled `leaf_gradient()` (286× → 539× a `.Call`) while `set_drivers()` and `leaf_solve()`, the two entry points measured, were flat.
 - **Documentation rots the same way:** five places in this package once quoted "204 µs" beside four different solve counts, because nobody re-derived the divisor. Hence one home per figure.
+
+## Memory safety and sanitizers
+
+CI enables C++ container bounds checking on every run (`R-CMD-check.yml`, `cpp-tests.yml`, where `-O2` with `_LIBCPP_HARDENING_MODE_EXTENSIVE` remains bit-identical on macOS/arm64) and runs monthly ASan + UBSan (`sanitizers.yml`). Under `-O1` ASan instrumentation, a few FMA contractions shift by ~1e-15, so `test_golden` requires `--cross-platform` under ASan. See [plant-meta's memory-safety guide](https://github.com/traitecoevo/plant-meta/blob/main/governance/cpp-memory-safety.md).

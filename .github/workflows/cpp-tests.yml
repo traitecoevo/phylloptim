@@ -122,17 +122,29 @@ jobs:
       # One process per core: the build with -j, then `make parallel`, which runs
       # test_leaf as shards beside the other four programs. The suite is the same
       # as `make all`'s, split across processes; see that target in the Makefile.
+      #
+      # Also turn on C++ standard library bounds checking (_LIBCPP_HARDENING_MODE_EXTENSIVE
+      # on macOS, _GLIBCXX_ASSERTIONS on Linux) so out-of-bounds std::vector /
+      # std::array accesses abort at once rather than silently reading bad memory.
+      # Does not alter floating-point rounding (goldens remain bit-identical).
       - name: Build and run
         env:
           CXX: ${{ matrix.cxx }}
         run: |
           jobs=$(getconf _NPROCESSORS_ONLN)
+          if [ "$RUNNER_OS" = "macOS" ]; then
+            opt="-O2 -D_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_EXTENSIVE"
+          else
+            opt="-O2 -D_GLIBCXX_ASSERTIONS"
+          fi
           make -C tests/cpp -j"$jobs" build \
             CXX="$CXX" \
+            OPT="$opt" \
             ODELIA_INC="$GITHUB_WORKSPACE/odelia/inst/include" \
             BH_INC="${{ steps.boost.outputs.inc }}"
           make -C tests/cpp parallel JOBS="$jobs" \
             CXX="$CXX" \
+            OPT="$opt" \
             ODELIA_INC="$GITHUB_WORKSPACE/odelia/inst/include" \
             BH_INC="${{ steps.boost.outputs.inc }}" \
             GOLDEN_ARGS="${{ steps.golden.outputs.args }}"
