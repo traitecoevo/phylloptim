@@ -20,6 +20,7 @@
 // "phylloptim", "Performance from R"), is paid once for the whole fit, not per gradient.
 #include <phylloptim.h>
 
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -186,7 +187,7 @@ SEXP gradient_batch_prepare(Rcpp::List root_network, Rcpp::List psi_soil,
     Rcpp::stop("gradient_batch_prepare(): every driver must have one entry per "
                "observation");
   }
-  DriverBatch* out = new DriverBatch();
+  auto out = std::make_unique<DriverBatch>();
   out->reserve(static_cast<std::size_t>(n));
   for (R_xlen_t i = 0; i < n; ++i) {
     phylloptim::gradient::Drivers d;
@@ -201,7 +202,7 @@ SEXP gradient_batch_prepare(Rcpp::List root_network, Rcpp::List psi_soil,
     d.atm_kpa = atm_kpa[i];
     out->push_back(d);
   }
-  return Rcpp::XPtr<DriverBatch>(out, true);
+  return Rcpp::XPtr<DriverBatch>(out.release(), true);
 }
 
 // Called by `leaf_gradient_batch()` before it touches either handle, so that a

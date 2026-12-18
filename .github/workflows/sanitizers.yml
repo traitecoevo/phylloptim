@@ -1,0 +1,100 @@
+name: sanitizers
+
+# Monthly ASan + UBSan + libstdc++ assertions run on both the R-free C++ suite
+# and the R package inside rocker/r-devel-ubsan-clang.
+on:
+  schedule:
+    - cron: '0 5 1 * *'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  cpp-sanitizers:
+    runs-on: ubuntu-latest
+    name: C++ suite (ASan + UBSan)
+    env:
+      ASAN_OPTIONS: detect_leaks=0:print_stacktrace=1
+      UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check out odelia (header-only dependency)
+        uses: actions/checkout@v4
+        with:
+          repository: traitecoevo/odelia
+          ref: v0.11.2
+          path: odelia
+          fetch-depth: 1
+
+      - uses: ./.github/actions/working-apt-mirror
+
+      - name: Install Boost headers
+        timeout-minutes: 5
+        run: |
+          set -eu
+          apt_opts="-o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15 -o Acquire::Retries=2"
+          sudo apt-get $apt_opts update
+          sudo apt-get $apt_opts install -y libboost-dev
+
+      - name: Build and run C++ suite under ASan + UBSan
+        run: |
+          jobs=$(getconf _NPROCESSORS_ONLN)
+          make -C tests/cpp -j"$jobs" build \
+            CXX="g++ -fsanitize=address,undefined -fno-omit-frame-pointer" \
+            OPT="-O1 -D_GLIBCXX_ASSERTIONS" \
+            ODELIA_INC="$GITHUB_WORKSPACE/odelia/inst/include" \
+            BH_INC=/usr/include
+          make -C tests/cpp parallel JOBS="$jobs" \
+            CXX="g++ -fsanitize=address,undefined -fno-omit-frame-pointer" \
+            OPT="-O1 -D_GLIBCXX_ASSERTIONS" \
+            ODELIA_INC="$GITHUB_WORKSPACE/odelia/inst/include" \
+            BH_INC=/usr/include \
+            GOLDEN_ARGS="--cross-platform"
+
+  r-sanitizers:
+    runs-on: ubuntu-latest
+    name: R package (ASan + UBSan)
+    timeout-minutes: 60
+    container:
+      image: rocker/r-devel-ubsan-clang
+
+    env:
+      R_REMOTES_NO_ERRORS_FROM_WARNINGS: true
+      GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+      MAKEFLAGS: -j4
+      ASAN_OPTIONS: detect_leaks=0:print_stacktrace=1
+      UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install system dependencies
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends git libcurl4-openssl-dev libssl-dev libxml2-dev zlib1g-dev
+
+      - name: Configure stdlib hardening
+        run: |
+          mkdir -p ~/.R
+          cat <<'EOF' > ~/.R/Makevars
+          CXXFLAGS += -D_GLIBCXX_ASSERTIONS
+          CXX17FLAGS += -D_GLIBCXX_ASSERTIONS
+          CXX20FLAGS += -D_GLIBCXX_ASSERTIONS
+          EOF
+
+      - name: Install dependencies and build phylloptim
+        run: |
+          RBIN=$(command -v RD || command -v R)
+          "$RBIN" --no-init-file -e 'if (!requireNamespace("remotes", quietly = TRUE)) install.packages("remotes", repos = "https://cloud.r-project.org"); remotes::install_github("traitecoevo/odelia@v0.11.2", upgrade = "never"); remotes::install_deps(dependencies = TRUE, upgrade = "never")'
+          "$RBIN" CMD INSTALL --no-multiarch .
+
+      - name: Run testthat suite under ASan + UBSan
+        run: |
+          RBIN=$(command -v RD || command -v R)
+          cd tests
+          TESTTHAT_PARALLEL=false NOT_CRAN=true "$RBIN" --no-init-file -e \
+            'library(testthat); library(phylloptim); cat("phylloptim from:", find.package("phylloptim"), "\n"); test_check("phylloptim", reporter = "summary")'
