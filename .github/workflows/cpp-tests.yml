@@ -122,6 +122,11 @@ jobs:
       # One process per core: the build with -j, then `make parallel`, which runs
       # test_leaf as shards beside the other four programs. The suite is the same
       # as `make all`'s, split across processes; see that target in the Makefile.
+      #
+      # Also turn on C++ standard library bounds checking (_LIBCPP_HARDENING_MODE_EXTENSIVE
+      # on macOS, _GLIBCXX_ASSERTIONS on Linux) so out-of-bounds std::vector /
+      # std::array accesses abort at once rather than silently reading bad memory.
+      # Does not alter floating-point rounding (goldens remain bit-identical).
       - name: Build and run
         env:
           CXX: ${{ matrix.cxx }}
